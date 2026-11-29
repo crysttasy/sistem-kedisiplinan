@@ -3,6 +3,11 @@
 @php
     $edit = (bool) $penugasan;
     $tahunDipilih = (int) old('tahun_ajaran_id', $penugasan->tahun_ajaran_id ?? ($tahunList->firstWhere('is_aktif', true)->id ?? 0));
+
+    // Potong ke format Y-m-d supaya aman untuk <input type="date"> (kolom datetime = "2026-07-09 00:00:00")
+    $nilaiMulai   = substr((string) old('tanggal_mulai', $penugasan->tanggal_mulai ?? ''), 0, 10);
+    $nilaiSelesai = substr((string) old('tanggal_selesai', $penugasan->tanggal_selesai ?? ''), 0, 10);
+    $nilaiStatus  = old('status', $penugasan->status ?? 'aktif');
 @endphp
 
 @section('title', $edit ? 'Ubah Penugasan Wali Kelas' : 'Tambah Penugasan Wali Kelas')
@@ -48,8 +53,9 @@
             <label for="guru_id">Wali kelas (guru)</label>
             <select id="guru_id" name="guru_id" class="form-control" required>
                 <option value="">-- Pilih --</option>
+                {{-- $guruList dari controller berupa array ['id' => ..., 'label' => ...] --}}
                 @foreach ($guruList as $g)
-                    <option value="{{ $g->id }}" @selected((int) old('guru_id', $penugasan->guru_id ?? 0) === (int) $g->id)>{{ \App\Support\FormatNama::guru($g) }}</option>
+                    <option value="{{ $g['id'] }}" @selected((int) old('guru_id', $penugasan->guru_id ?? 0) === (int) $g['id'])>{{ $g['label'] }}</option>
                 @endforeach
             </select>
             @error('guru_id') <div class="form-error">{{ $message }}</div> @enderror
@@ -57,13 +63,13 @@
 
         <div class="form-group">
             <label for="tanggal_mulai">Tanggal mulai</label>
-            <input type="date" id="tanggal_mulai" name="tanggal_mulai" value="{{ old('tanggal_mulai', $penugasan->tanggal_mulai ?? '') }}" class="form-control" required>
+            <input type="date" id="tanggal_mulai" name="tanggal_mulai" value="{{ $nilaiMulai }}" class="form-control" required>
             @error('tanggal_mulai') <div class="form-error">{{ $message }}</div> @enderror
         </div>
 
         <div class="form-group">
             <label for="tanggal_selesai">Tanggal selesai</label>
-            <input type="date" id="tanggal_selesai" name="tanggal_selesai" value="{{ old('tanggal_selesai', $penugasan->tanggal_selesai ?? '') }}" class="form-control">
+            <input type="date" id="tanggal_selesai" name="tanggal_selesai" value="{{ $nilaiSelesai }}" class="form-control">
             <div class="form-hint">Terisi otomatis 12 bulan setelah tanggal mulai, tapi bisa diubah.</div>
             @error('tanggal_selesai') <div class="form-error">{{ $message }}</div> @enderror
         </div>
@@ -71,8 +77,8 @@
         <div class="form-group">
             <label for="status">Status</label>
             <select id="status" name="status" class="form-control">
-                <option value="aktif" @selected(old('status', $penugasan->status ?? 'aktif') === 'aktif')>Aktif</option>
-                <option value="selesai" @selected(old('status', $penugasan->status ?? 'aktif') === 'selesai')>Selesai</option>
+                <option value="aktif" @selected($nilaiStatus === 'aktif')>Aktif</option>
+                <option value="nonaktif" @selected($nilaiStatus === 'nonaktif')>Nonaktif</option>
             </select>
             @error('status') <div class="form-error">{{ $message }}</div> @enderror
         </div>

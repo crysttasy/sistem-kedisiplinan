@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -17,6 +16,135 @@
     <style>
         [hidden] {
             display: none !important;
+        }
+
+        /* Dropdown ganti role (mode) di sidebar - dibuat sendiri agar daftar pilihan ikut gelap */
+        .role-switch {
+            margin: 14px 0 12px;
+        }
+
+        .role-switch-label {
+            display: block;
+            margin-bottom: 7px;
+            padding-left: 2px;
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .role-dropdown {
+            position: relative;
+        }
+
+        .role-dropdown-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            padding: 10px 13px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 11px;
+            background: rgba(255, 255, 255, 0.07);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .role-dropdown-btn:hover,
+        .role-dropdown.open .role-dropdown-btn {
+            border-color: rgba(255, 255, 255, 0.32);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .role-dropdown-btn:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16);
+        }
+
+        .role-dropdown-btn svg {
+            flex-shrink: 0;
+            transition: transform 0.2s ease;
+        }
+
+        .role-dropdown.open .role-dropdown-btn svg {
+            transform: rotate(180deg);
+        }
+
+        .role-dropdown-menu {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 6px);
+            left: 0;
+            z-index: 50;
+            max-height: 260px;
+            margin: 0;
+            padding: 6px;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            background: #122646;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+            list-style: none;
+        }
+
+        .role-dropdown-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            padding: 9px 11px;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.82);
+            font-family: inherit;
+            font-size: 13px;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .role-dropdown-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        .role-dropdown-item.active {
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        /* Foto profil di avatar sidebar */
+        .sidebar-avatar {
+            overflow: hidden;
+        }
+
+        .sidebar-avatar-img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: inherit;
+            object-fit: cover;
+        }
+
+        /* Profil Administrator: area nama di sidebar jadi tautan */
+        .sidebar-user-link {
+            color: inherit;
+            text-decoration: none;
+            border-radius: 12px;
+            transition: background-color 0.2s ease;
+        }
+
+        .sidebar-user-link:hover {
+            background-color: rgba(255, 255, 255, 0.08);
         }
 
         .logout-modal {
@@ -158,7 +286,16 @@
 @php
     $roleName = trim($__env->yieldContent('role'));
     $menu = config('menu')[$roleName] ?? [];
-    $userName = auth()->user()?->name ?? 'Preview Pengguna';
+    $authUser = auth()->user();
+    $userName = $authUser?->name ?? 'Preview Pengguna';
+
+    // Mode role: daftar role yang dimiliki dan role yang sedang aktif
+    $roleList  = $authUser ? \App\Support\RoleAktif::daftar($authUser) : [];
+    $roleAktif = $authUser ? \App\Support\RoleAktif::aktif($authUser) : '';
+    $adalahSuper = \App\Support\RoleAktif::adalahSuperAdmin($authUser);
+    $fotoUrl = ($adalahSuper && $authUser && $authUser->foto)
+        ? route('profil.foto') . '?v=' . ($authUser->updated_at?->timestamp ?? 0)
+        : null;
 @endphp
 
 <div class="dashboard-wrapper">
@@ -220,23 +357,91 @@
         {{-- PROFIL PENGGUNA --}}
         <div class="sidebar-bottom">
 
-            <div class="sidebar-user">
+            @if ($adalahSuper)
+                {{-- Khusus akun Administrator: klik untuk membuka halaman Profil --}}
+                <a href="{{ route('profil') }}" class="sidebar-user sidebar-user-link" title="Profil Administrator">
 
-                <div class="sidebar-avatar">
-                    {{ strtoupper(mb_substr($userName, 0, 1)) }}
-                </div>
-
-                <div class="sidebar-user-info">
-                    <div class="sidebar-user-name">
-                        {{ $userName }}
+                    <div class="sidebar-avatar">
+                        @if ($fotoUrl)
+                            <img src="{{ $fotoUrl }}" alt="" class="sidebar-avatar-img">
+                        @else
+                            {{ strtoupper(mb_substr($userName, 0, 1)) }}
+                        @endif
                     </div>
 
-                    <div class="sidebar-user-role">
-                        {{ $roleName }}
-                    </div>
-                </div>
+                    <div class="sidebar-user-info">
+                        <div class="sidebar-user-name">
+                            {{ $userName }}
+                        </div>
 
-            </div>
+                        <div class="sidebar-user-role">
+                            {{ $roleAktif ?: $roleName }} &middot; Profil
+                        </div>
+                    </div>
+
+                </a>
+            @else
+                <div class="sidebar-user">
+
+                    <div class="sidebar-avatar">
+                        @if ($fotoUrl)
+                            <img src="{{ $fotoUrl }}" alt="" class="sidebar-avatar-img">
+                        @else
+                            {{ strtoupper(mb_substr($userName, 0, 1)) }}
+                        @endif
+                    </div>
+
+                    <div class="sidebar-user-info">
+                        <div class="sidebar-user-name">
+                            {{ $userName }}
+                        </div>
+
+                        <div class="sidebar-user-role">
+                            {{ $roleAktif ?: $roleName }}
+                        </div>
+                    </div>
+
+                </div>
+            @endif
+
+            {{-- GANTI ROLE (hanya tampil jika punya lebih dari satu role) --}}
+            @if (count($roleList) > 1)
+                <form method="POST" action="{{ route('ganti-role') }}" class="role-switch" id="roleSwitchForm">
+                    @csrf
+                    <input type="hidden" name="role" id="roleSwitchInput" value="{{ $roleAktif }}">
+
+                    <span class="role-switch-label">Masuk sebagai</span>
+
+                    <div class="role-dropdown" id="roleDropdown">
+                        <button type="button" class="role-dropdown-btn" id="roleDropdownBtn"
+                                aria-haspopup="true" aria-expanded="false">
+                            <span>{{ $roleAktif }}</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+
+                        <ul class="role-dropdown-menu" id="roleDropdownMenu" hidden>
+                            @foreach ($roleList as $r)
+                                <li>
+                                    <button type="button"
+                                            class="role-dropdown-item {{ $r === $roleAktif ? 'active' : '' }}"
+                                            data-role="{{ $r }}">
+                                        <span>{{ $r }}</span>
+                                        @if ($r === $roleAktif)
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <polyline points="20 6 9 17 4 12"></polyline>
+                                            </svg>
+                                        @endif
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </form>
+            @endif
 
             {{-- TOMBOL LOGOUT --}}
             <form
@@ -484,6 +689,57 @@ document.addEventListener('DOMContentLoaded', function () {
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
                 closeSidebar();
+            }
+        });
+    }
+
+
+
+    // =================================================
+    // DROPDOWN GANTI ROLE
+    // =================================================
+
+    const roleDropdown = document.getElementById('roleDropdown');
+    const roleDropdownBtn = document.getElementById('roleDropdownBtn');
+    const roleDropdownMenu = document.getElementById('roleDropdownMenu');
+    const roleSwitchForm = document.getElementById('roleSwitchForm');
+    const roleSwitchInput = document.getElementById('roleSwitchInput');
+
+    if (roleDropdown && roleDropdownBtn && roleDropdownMenu && roleSwitchForm && roleSwitchInput) {
+
+        function setRoleMenu(open) {
+            roleDropdownMenu.hidden = !open;
+            roleDropdown.classList.toggle('open', open);
+            roleDropdownBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        roleDropdownBtn.addEventListener('click', function () {
+            setRoleMenu(roleDropdownMenu.hidden);
+        });
+
+        roleDropdownMenu.querySelectorAll('.role-dropdown-item').forEach(function (item) {
+            item.addEventListener('click', function () {
+                const role = item.getAttribute('data-role');
+
+                if (role === roleSwitchInput.value) {
+                    setRoleMenu(false);
+                    return;
+                }
+
+                roleSwitchInput.value = role;
+                HTMLFormElement.prototype.submit.call(roleSwitchForm);
+            });
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!roleDropdown.contains(event.target)) {
+                setRoleMenu(false);
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                setRoleMenu(false);
             }
         });
     }

@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardAdminController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardKesiswaanController;
 use App\Http\Controllers\DataPelanggaranController;
+use App\Http\Controllers\GantiRoleController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogoSekolahController;
 use App\Http\Controllers\PemeriksaanController;
@@ -27,6 +28,23 @@ Route::middleware('auth')->post('/logout', [LoginController::class, 'logout'])
 
 Route::middleware(['auth', 'role'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // Ganti mode role (untuk akun dengan lebih dari satu role)
+    Route::post('/ganti-role', GantiRoleController::class)->name('ganti-role');
+    // GET nyasar (refresh, tombol back, redirect hosting) dikembalikan ke dashboard, bukan error 405
+    Route::get('/ganti-role', fn () => redirect()->route('dashboard'));
+
+    // Profil: khusus akun Administrator (dicek di controller)
+    Route::get('/profil', [\App\Http\Controllers\ProfilController::class, 'show'])->name('profil');
+    Route::put('/profil', [\App\Http\Controllers\ProfilController::class, 'update'])->name('profil.update');
+    Route::put('/profil/password', [\App\Http\Controllers\ProfilController::class, 'password'])->name('profil.password');
+    Route::get('/profil/foto', [\App\Http\Controllers\ProfilController::class, 'foto'])->name('profil.foto');
+    Route::post('/profil/foto', [\App\Http\Controllers\ProfilController::class, 'simpanFoto'])->name('profil.foto.simpan');
+    Route::delete('/profil/foto', [\App\Http\Controllers\ProfilController::class, 'hapusFoto'])->name('profil.foto.hapus');
+    Route::post('/profil/foto/pilih', [\App\Http\Controllers\ProfilController::class, 'pilihFoto'])->name('profil.foto.pilih');
+    Route::get('/profil/foto/riwayat/{berkas}', [\App\Http\Controllers\ProfilController::class, 'fotoRiwayat'])
+        ->where('berkas', '[A-Za-z0-9._-]+')->name('profil.foto.riwayat');
+    Route::delete('/profil/foto/riwayat', [\App\Http\Controllers\ProfilController::class, 'hapusRiwayat'])->name('profil.foto.riwayat.hapus');
 
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/admin', DashboardAdminController::class)
@@ -107,4 +125,5 @@ Route::middleware(['auth', 'role'])->group(function () {
                 ->whereNumber('surat')->name('surat.show');
         });
 });
+
 require __DIR__.'/admin.php';

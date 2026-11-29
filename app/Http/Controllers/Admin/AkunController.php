@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\FormatNama;
+use App\Support\RoleAktif;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,8 @@ class AkunController extends Controller
 
     public function edit(User $user)
     {
+        $this->tolakSuperAdmin($user);
+
         $roles = $this->roleMap();
         $saran = [];
         $tertaut = null;
@@ -119,6 +122,8 @@ class AkunController extends Controller
 
     public function update(Request $request, User $user)
     {
+        $this->tolakSuperAdmin($user);
+
         $data = $this->validasi($request, $user);
 
         $adminRoleId = (int) DB::table('roles')->where('nama_role', 'Admin')->value('id');
@@ -154,6 +159,8 @@ class AkunController extends Controller
 
     public function destroy(Request $request, User $user)
     {
+        $this->tolakSuperAdmin($user);
+
         if ($user->id === $request->user()->id) {
             return back()->with('error', 'Anda tidak dapat menghapus akun sendiri.');
         }
@@ -188,6 +195,16 @@ class AkunController extends Controller
 
         return redirect()->route('admin.akun.index')
             ->with('success', 'Akun berhasil dihapus.');
+    }
+
+    /** Akun Administrator terkunci: tidak bisa dibuka form ubah, diubah, atau dihapus (walau URL diketik manual). */
+    private function tolakSuperAdmin(User $user): void
+    {
+        abort_if(
+            RoleAktif::adalahSuperAdmin($user),
+            403,
+            'Akun Administrator terkunci dan tidak dapat diubah atau dihapus.'
+        );
     }
 
     // ------------------------------------------------------------------

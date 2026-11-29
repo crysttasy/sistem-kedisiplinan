@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\RoleAktif;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,8 +25,13 @@ class CheckRole
         }
 
         // Tanpa parameter role: hanya cek akun aktif
-        if ($roles !== [] && ! $user->hasAnyRole($roles)) {
-            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
+        if ($roles !== []) {
+            // Akses mengikuti ROLE AKTIF (mode yang sedang dipilih), bukan gabungan semua role
+            $aktif = RoleAktif::aktif($user);
+
+            if ($aktif === '' || ! RoleAktif::cocok($aktif, $roles)) {
+                abort(403, 'Anda tidak memiliki akses ke halaman ini pada mode saat ini.');
+            }
         }
 
         return $next($request);
