@@ -53,7 +53,7 @@
     <div class="panel">
         @if ($pelanggaran->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9636;</div>
+                <div class="empty-state-icon"><x-ikon name="file" :size="20" /></div>
                 <h3>Tidak Ada Pelanggaran</h3>
                 <p>Siswa belum memiliki pelanggaran resmi pada periode ini.</p>
             </div>
@@ -83,7 +83,7 @@
     <div class="panel">
         @if ($tindakLanjut->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#10003;</div>
+                <div class="empty-state-icon"><x-ikon name="check" :size="30" /></div>
                 <h3>Belum Ada Keputusan</h3>
                 <p>Konsekuensi yang ditetapkan akan tampil di sini.</p>
             </div>

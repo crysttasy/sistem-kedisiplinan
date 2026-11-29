@@ -47,14 +47,14 @@
                         <path d="M12 7v5l3 2"/>
                     </svg>
                 </span>
-                <span class="kesiswaan-stat-caption">TINDAK LANJUT</span>
+                <span class="kesiswaan-stat-caption">LAPORAN MASUK</span>
             </div>
 
             <div class="kesiswaan-stat-value">
-                {{ $hitung['menunggu_pemeriksaan'] ?? 0 }}
+                {{ $totalLaporan }}
             </div>
 
-            <div class="kesiswaan-stat-label">Menunggu Pemeriksaan</div>
+            <div class="kesiswaan-stat-label">Total Laporan Masuk</div>
         </article>
 
         {{-- Total Pelanggaran Resmi --}}
@@ -89,14 +89,14 @@
                         <path d="m8 12 2.5 2.5L16 9"/>
                     </svg>
                 </span>
-                <span class="kesiswaan-stat-caption">DISETUJUI</span>
+                <span class="kesiswaan-stat-caption">TERCATAT</span>
             </div>
 
             <div class="kesiswaan-stat-value">
                 {{ $hitung['disetujui'] ?? 0 }}
             </div>
 
-            <div class="kesiswaan-stat-label">Laporan Disetujui</div>
+            <div class="kesiswaan-stat-label">Laporan Tercatat</div>
         </article>
 
         {{-- Laporan Ditolak --}}
@@ -111,26 +111,26 @@
                         <path d="m9 9 6 6M15 9l-6 6"/>
                     </svg>
                 </span>
-                <span class="kesiswaan-stat-caption">DITOLAK</span>
+                <span class="kesiswaan-stat-caption">DIKOREKSI</span>
             </div>
 
             <div class="kesiswaan-stat-value">
-                {{ $hitung['ditolak'] ?? 0 }}
+                {{ $hitung['dibatalkan'] ?? 0 }}
             </div>
 
-            <div class="kesiswaan-stat-label">Laporan Ditolak</div>
+            <div class="kesiswaan-stat-label">Laporan Dikoreksi</div>
         </article>
 
     </section>
 
-    {{-- LAPORAN MENUNGGU PEMERIKSAAN --}}
+    {{-- LAPORAN TERBARU --}}
     <section class="section kesiswaan-section">
 
         <div class="section-heading">
             <div>
-                <h2>Laporan Menunggu Pemeriksaan</h2>
+                <h2>Laporan Terbaru</h2>
                 <p class="kesiswaan-section-description">
-                    Daftar laporan yang membutuhkan pemeriksaan dan keputusan Kesiswaan.
+                    Laporan terbaru dari OSIS dan Guru Mata Pelajaran. Poin sudah tercatat otomatis.
                 </p>
             </div>
 
@@ -143,7 +143,7 @@
 
         <div class="panel">
 
-            @if ($menunggu->isEmpty())
+            @if ($terbaru->isEmpty())
 
                 <div class="empty-state kesiswaan-empty-state">
                     <div class="empty-state-icon">
@@ -156,10 +156,10 @@
                         </svg>
                     </div>
 
-                    <h3>Tidak Ada Laporan Baru</h3>
+                    <h3>Belum Ada Laporan</h3>
 
                     <p>
-                        Semua laporan sudah diperiksa.
+                        Belum ada laporan yang masuk.
                         Laporan baru yang masuk akan ditampilkan di sini.
                     </p>
                 </div>
@@ -179,7 +179,7 @@
                         </thead>
 
                         <tbody>
-                            @foreach ($menunggu as $l)
+                            @foreach ($terbaru as $l)
                                 <tr>
                                     <td class="kesiswaan-time">
                                         {{ $l->waktu_dilaporkan->translatedFormat('d M Y H:i') }}
@@ -198,7 +198,7 @@
                                             href="{{ route('kesiswaan.laporan.show', $l) }}"
                                             class="kesiswaan-action"
                                         >
-                                            <span>Periksa</span>
+                                            <span>Lihat</span>
                                             <svg viewBox="0 0 24 24" fill="none"
                                                 stroke="currentColor" stroke-width="2"
                                                 stroke-linecap="round"

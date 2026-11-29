@@ -35,7 +35,7 @@
     <div class="panel">
         @if ($kelas->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9636;</div>
+                <div class="empty-state-icon"><x-ikon name="class" :size="30" /></div>
                 <h3>Tidak Ada Data Kelas</h3>
                 <p>Tidak ada kelas yang cocok dengan filter.</p>
             </div>

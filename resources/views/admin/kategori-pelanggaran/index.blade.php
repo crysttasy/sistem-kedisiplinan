@@ -29,7 +29,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9678;</div>
+                <div class="empty-state-icon"><x-ikon name="layers" :size="30" /></div>
                 <h3>Belum Ada Kategori</h3>
                 <p>Tidak ada kategori yang cocok dengan filter.</p>
             </div>

@@ -547,7 +547,7 @@
     {{-- HEADER --}}
     <div class="rekap-hero">
         <div class="rekap-hero-label">
-            <span>&#9636;</span>
+            <span><x-ikon name="chart" :size="14" /></span>
             LAPORAN KEDISIPLINAN SEKOLAH
         </div>
 
@@ -563,7 +563,7 @@
     <div class="rekap-stats">
 
         <div class="rekap-stat-card">
-            <div class="rekap-stat-icon blue">&#128101;</div>
+            <div class="rekap-stat-icon blue"><x-ikon name="users" :size="22" /></div>
             <div class="rekap-stat-info">
                 <span>Total Siswa</span>
                 <strong>{{ number_format($totalSiswa, 0, ',', '.') }}</strong>
@@ -571,7 +571,7 @@
         </div>
 
         <div class="rekap-stat-card">
-            <div class="rekap-stat-icon green">&#128100;</div>
+            <div class="rekap-stat-icon green"><x-ikon name="user" :size="22" /></div>
             <div class="rekap-stat-info">
                 <span>Siswa Melanggar</span>
                 <strong>{{ number_format($totalMelanggar, 0, ',', '.') }}</strong>
@@ -579,7 +579,7 @@
         </div>
 
         <div class="rekap-stat-card">
-            <div class="rekap-stat-icon orange">&#9888;</div>
+            <div class="rekap-stat-icon orange"><x-ikon name="warning" :size="22" /></div>
             <div class="rekap-stat-info">
                 <span>Jumlah Pelanggaran</span>
                 <strong>{{ number_format($totalPelanggaran, 0, ',', '.') }}</strong>
@@ -587,7 +587,7 @@
         </div>
 
         <div class="rekap-stat-card">
-            <div class="rekap-stat-icon purple">&#9733;</div>
+            <div class="rekap-stat-icon purple"><x-ikon name="star" :size="22" /></div>
             <div class="rekap-stat-info">
                 <span>Total Poin</span>
                 <strong>{{ number_format($totalPoin, 0, ',', '.') }}</strong>
@@ -600,7 +600,7 @@
     <div class="rekap-filter-panel">
 
         <div class="rekap-filter-heading">
-            <div class="rekap-filter-heading-icon">&#9881;</div>
+            <div class="rekap-filter-heading-icon"><x-ikon name="filter" :size="20" /></div>
             <div>
                 <h3>Filter Rekapitulasi</h3>
                 <p>Pilih periode dan kelas untuk menampilkan data laporan.</p>
@@ -636,7 +636,7 @@
             </div>
 
             <button type="submit" class="rekap-btn rekap-btn-primary">
-                &#128269; Terapkan Filter
+                <x-ikon name="search" :size="16" /> Terapkan Filter
             </button>
 
             <a
@@ -647,7 +647,7 @@
                 target="_blank"
                 class="rekap-btn rekap-btn-print"
             >
-                &#128438; Cetak Laporan
+                <x-ikon name="print" :size="20" /> Cetak Laporan
             </a>
 
         </form>
@@ -658,7 +658,7 @@
 
         <div class="rekap-table-header">
             <div class="rekap-table-title">
-                <div class="rekap-table-title-icon">&#9776;</div>
+                <div class="rekap-table-title-icon"><x-ikon name="list" :size="20" /></div>
                 <div>
                     <h3>Rekapitulasi Per Kelas</h3>
                     <p>Ringkasan jumlah siswa, pelanggaran, poin, dan tindak lanjut.</p>
@@ -673,7 +673,7 @@
         @if ($rekap->isEmpty())
 
             <div class="rekap-empty">
-                <div class="rekap-empty-icon">&#9776;</div>
+                <div class="rekap-empty-icon"><x-ikon name="list" :size="20" /></div>
                 <h3>Data Rekap Belum Tersedia</h3>
                 <p>Tidak ada kelas yang cocok dengan periode dan filter yang dipilih.</p>
             </div>
@@ -702,7 +702,7 @@
 
                                 <td>
                                     <div class="rekap-class">
-                                        <div class="rekap-class-icon">&#127979;</div>
+                                        <div class="rekap-class-icon"><x-ikon name="school" :size="20" /></div>
                                         {{ $r->nama_kelas }}
                                     </div>
                                 </td>

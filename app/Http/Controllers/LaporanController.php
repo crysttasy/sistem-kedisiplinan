@@ -7,6 +7,7 @@ use App\Models\JenisPelanggaran;
 use App\Models\LaporanPelanggaran;
 use App\Models\RiwayatStatusLaporan;
 use App\Models\User;
+use App\Services\PencatatanPelanggaran;
 use App\Support\CatatAktivitas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,30 +25,6 @@ class LaporanController extends Controller
         return $user?->hasRole('Guru Mata Pelajaran')
             ? 'Guru Mata Pelajaran'
             : 'OSIS';
-    }
-
-    public function index(Request $request)
-    {
-        $status = $request->query('status');
-        $cari   = trim((string) $request->query('cari'));
-
-        $laporan = LaporanPelanggaran::with(['siswa', 'jenis'])
-            ->where('user_id', $request->user()->id)
-            ->when($status, fn ($q) => $q->where('status', $status))
-            ->when($cari, fn ($q) => $q->whereHas(
-                'siswa',
-                fn ($s) => $s->where('nama_siswa', 'like', "%{$cari}%")
-            ))
-            ->latest('waktu_dilaporkan')
-            ->paginate(10)
-            ->withQueryString();
-
-        return view('laporan.index', [
-            'laporan' => $laporan,
-            'status'  => $status,
-            'cari'    => $cari,
-            'peran'   => $this->peran(),
-        ]);
     }
 
     public function create()
@@ -168,6 +145,19 @@ class LaporanController extends Controller
             ]);
         }
 
+        // Poin langsung tercatat saat laporan dikirim, jadi bobot dan periode wajib ada.
+        $tanggalKejadian = $waktuKejadian->toDateString();
+        $bobot   = PencatatanPelanggaran::bobotBerlaku((int) $data['jenis_pelanggaran_id'], $tanggalKejadian);
+        $periode = PencatatanPelanggaran::periodeBerlaku($tanggalKejadian);
+
+        if (! $bobot || ! $periode) {
+            return back()->withInput()->withErrors([
+                'jenis_pelanggaran_id' => ! $bobot
+                    ? 'Bobot poin untuk jenis pelanggaran ini belum diatur. Hubungi Admin.'
+                    : 'Periode poin aktif belum diatur. Hubungi Admin.',
+            ]);
+        }
+
         $duplikat = LaporanPelanggaran::where('siswa_id', $riwayat->siswa_id)
             ->where('jenis_pelanggaran_id', $data['jenis_pelanggaran_id'])
             ->where('waktu_kejadian', '>=', now()->subMinutes(10))
@@ -188,7 +178,7 @@ class LaporanController extends Controller
         $files = $request->file('bukti', []);
 
         try {
-            $laporan = DB::transaction(function () use ($data, $riwayat, $user, $files, $waktuKejadian, $lokasi, $peran) {
+            $laporan = DB::transaction(function () use ($data, $riwayat, $user, $files, $waktuKejadian, $lokasi, $peran, $bobot, $periode) {
                 $laporan = LaporanPelanggaran::create([
                     'user_id'                => $user->id,
                     'peran_pelapor'          => $peran,
@@ -198,7 +188,7 @@ class LaporanController extends Controller
                     'waktu_kejadian'         => $waktuKejadian,
                     'lokasi'                 => $lokasi,
                     'kronologi'              => '-',
-                    'status'                 => LaporanPelanggaran::MENUNGGU,
+                    'status'                 => LaporanPelanggaran::DISETUJUI,
                     'waktu_dilaporkan'       => now(),
                 ]);
 
@@ -206,9 +196,23 @@ class LaporanController extends Controller
                     'laporan_pelanggaran_id' => $laporan->id,
                     'user_id'                => $user->id,
                     'status_sebelumnya'      => null,
-                    'status_baru'            => LaporanPelanggaran::MENUNGGU,
-                    'keterangan'             => 'Laporan dikirim.',
+                    'status_baru'            => LaporanPelanggaran::DISETUJUI,
+                    'keterangan'             => 'Laporan dikirim dan poin langsung tercatat.',
                     'waktu_perubahan'        => now(),
+                ]);
+
+                DB::table('riwayat_pelanggaran')->insert([
+                    'laporan_pelanggaran_id' => $laporan->id,
+                    'siswa_id'               => $riwayat->siswa_id,
+                    'jenis_pelanggaran_id'   => $data['jenis_pelanggaran_id'],
+                    'bobot_poin_id'          => $bobot->id,
+                    'periode_poin_id'        => $periode->id,
+                    'poin_diberikan'         => $bobot->nilai_poin,
+                    'waktu_kejadian'         => $waktuKejadian,
+                    'waktu_disetujui'        => now(),
+                    'keterangan'             => null,
+                    'created_at'             => now(),
+                    'updated_at'             => now(),
                 ]);
 
                 foreach ($files as $file) {
@@ -237,78 +241,12 @@ class LaporanController extends Controller
             ]);
         }
 
-        CatatAktivitas::catat('Laporan dibuat', 'Laporan #' . $laporan->id . ' dikirim dan menunggu pemeriksaan.');
+        CatatAktivitas::catat('Laporan dibuat', 'Laporan #' . $laporan->id . ' dikirim dan poin tercatat.');
 
+        // Kembali ke form agar pelapor bisa langsung membuat laporan berikutnya.
         return redirect()
-            ->route('laporan.show', $laporan)
-            ->with('success', 'Laporan berhasil dikirim dan menunggu pemeriksaan Kesiswaan.');
-    }
-
-    public function show(Request $request, LaporanPelanggaran $laporan)
-    {
-        abort_unless($laporan->user_id === $request->user()->id, 403);
-
-        $laporan->load(['siswa', 'jenis', 'bukti', 'riwayatStatus.user']);
-
-        $kelas = DB::table('riwayat_kelas_siswa as rk')
-            ->join('kelas as k', 'k.id', '=', 'rk.kelas_id')
-            ->where('rk.id', $laporan->riwayat_kelas_siswa_id)
-            ->value('k.nama_kelas');
-
-        return view('laporan.show', [
-            'laporan' => $laporan,
-            'kelas'   => $kelas,
-            'peran'   => $this->peran(),
-        ]);
-    }
-
-    public function batalkan(Request $request, LaporanPelanggaran $laporan)
-    {
-        abort_unless($laporan->user_id === $request->user()->id, 403);
-
-        $data = $request->validate([
-            'alasan_pembatalan' => ['required', 'string', 'min:5', 'max:500'],
-        ], [
-            'alasan_pembatalan.required' => 'Alasan pembatalan wajib diisi.',
-            'alasan_pembatalan.min'      => 'Alasan pembatalan minimal 5 karakter.',
-        ]);
-
-        $berhasil = DB::transaction(function () use ($laporan, $data, $request) {
-            $terkini = LaporanPelanggaran::lockForUpdate()->find($laporan->id);
-
-            if (! $terkini || $terkini->status !== LaporanPelanggaran::MENUNGGU) {
-                return false;
-            }
-
-            $terkini->update([
-                'status'            => LaporanPelanggaran::DIBATALKAN,
-                'dibatalkan_at'     => now(),
-                'alasan_pembatalan' => $data['alasan_pembatalan'],
-            ]);
-
-            RiwayatStatusLaporan::create([
-                'laporan_pelanggaran_id' => $terkini->id,
-                'user_id'                => $request->user()->id,
-                'status_sebelumnya'      => LaporanPelanggaran::MENUNGGU,
-                'status_baru'            => LaporanPelanggaran::DIBATALKAN,
-                'keterangan'             => $data['alasan_pembatalan'],
-                'waktu_perubahan'        => now(),
-            ]);
-
-            return true;
-        });
-
-        if (! $berhasil) {
-            return back()->withErrors([
-                'alasan_pembatalan' => 'Laporan sudah diperiksa sehingga tidak dapat dibatalkan.',
-            ]);
-        }
-
-        CatatAktivitas::catat('Laporan dibatalkan', 'Laporan #' . $laporan->id . '. Alasan: ' . Str::limit($data['alasan_pembatalan'], 150));
-
-        return redirect()
-            ->route('laporan.show', $laporan)
-            ->with('success', 'Laporan berhasil dibatalkan.');
+            ->route('laporan.create')
+            ->with('success', 'Laporan berhasil dikirim dan poin siswa sudah tercatat.');
     }
 
     public function bukti(Request $request, BuktiPelanggaran $bukti)
@@ -323,9 +261,21 @@ class LaporanController extends Controller
 
         abort_unless(Storage::disk('local')->exists($bukti->path_file), 404);
 
-        return response()->download(
+        // Ditampilkan langsung di browser (inline) agar bisa dipakai sebagai <img>.
+        // Sebelumnya memakai download() sehingga gambar tidak tampil di halaman.
+        $mime = $bukti->jenis_file ?: Storage::disk('local')->mimeType($bukti->path_file);
+        if (! in_array($mime, ['image/jpeg', 'image/png'], true)) {
+            $mime = 'application/octet-stream';
+        }
+
+        return response()->file(
             Storage::disk('local')->path($bukti->path_file),
-            $bukti->nama_file
+            [
+                'Content-Type'           => $mime,
+                'Content-Disposition'    => 'inline; filename="' . addslashes($bukti->nama_file) . '"',
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control'          => 'private, max-age=3600',
+            ]
         );
     }
 }

@@ -21,7 +21,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9636;</div>
+                <div class="empty-state-icon"><x-ikon name="file" :size="20" /></div>
                 <h3>Belum Ada Data Pelanggaran</h3>
                 <p>Pelanggaran resmi muncul di sini setelah laporan disetujui.</p>
             </div>

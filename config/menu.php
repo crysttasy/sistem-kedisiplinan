@@ -1,4 +1,3 @@
-
 <?php
 
 /*
@@ -195,14 +194,9 @@ return [
                     'route' => 'admin.kategori-pelanggaran.index',
                 ],
                 [
-                    'label' => 'Jenis Pelanggaran',
+                    'label' => 'Jenis Pelanggaran & Poin',
                     'icon' => $icon['violation'],
                     'route' => 'admin.jenis-pelanggaran.index',
-                ],
-                [
-                    'label' => 'Bobot Poin',
-                    'icon' => $icon['chart'],
-                    'route' => 'admin.bobot-poin.index',
                 ],
                 [
                     'label' => 'Aturan Konsekuensi',
@@ -363,19 +357,9 @@ return [
             'label' => 'Pelaporan',
             'items' => [
                 [
-                    'label' => 'Dashboard',
-                    'icon' => $icon['dashboard'],
-                    'route' => 'dashboard.guru-mapel',
-                ],
-                [
                     'label' => 'Buat Laporan',
                     'icon' => $icon['clipboard'],
                     'route' => 'laporan.create',
-                ],
-                [
-                    'label' => 'Laporan Saya',
-                    'icon' => $icon['file'],
-                    'route' => 'laporan.index',
                 ],
             ],
         ],
@@ -392,19 +376,9 @@ return [
             'label' => 'Pelaporan',
             'items' => [
                 [
-                    'label' => 'Dashboard',
-                    'icon' => $icon['dashboard'],
-                    'route' => 'dashboard.osis',
-                ],
-                [
                     'label' => 'Buat Laporan',
                     'icon' => $icon['clipboard'],
                     'route' => 'laporan.create',
-                ],
-                [
-                    'label' => 'Laporan Saya',
-                    'icon' => $icon['file'],
-                    'route' => 'laporan.index',
                 ],
             ],
         ],

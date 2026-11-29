@@ -1,19 +1,16 @@
 ﻿@extends('layouts.app')
 
-@section('title', 'Pemeriksaan Laporan')
+@section('title', 'Detail Laporan')
 @section('role', 'Guru Piket/Kesiswaan')
-@section('heading', 'Pemeriksaan Laporan')
-@section('subheading', 'Periksa detail dan bukti, lalu tentukan keputusan.')
+@section('heading', 'Detail Laporan')
+@section('subheading', 'Periksa detail dan bukti. Poin sudah tercatat otomatis saat laporan dikirim.')
 
 @section('content')
-@error('aksi')
-    <div class="alert alert-error">{{ $message }}</div>
-@enderror
 
 <section class="section">
     <div class="section-heading">
         <h2>Laporan #{{ $laporan->id }}</h2>
-        <a href="{{ $kembali }}">&larr; Kembali</a>
+        <a href="{{ $kembali }}" class="link-ikon"><x-ikon name="back" :size="16" /> Kembali</a>
     </div>
 
     <div class="panel">
@@ -41,89 +38,59 @@
             <p class="detail-text">{{ $laporan->kronologi }}</p>
 
             @if ($laporan->status === \App\Models\LaporanPelanggaran::DIBATALKAN)
-                <div class="detail-label">Dibatalkan oleh pelapor, alasan:</div>
+                <div class="detail-label">Alasan koreksi:</div>
                 <p class="detail-text">{{ $laporan->alasan_pembatalan }}</p>
             @endif
 
-            <div class="detail-label">Bukti</div>
-            @if ($laporan->bukti->isEmpty())
-                <p>Tidak ada bukti dilampirkan.</p>
-            @else
-                <ul class="file-list">
-                    @foreach ($laporan->bukti as $b)
-                        <li><a href="{{ route('laporan.bukti', $b) }}" target="_blank">{{ $b->nama_file }}</a></li>
-                    @endforeach
-                </ul>
-            @endif
+            <div class="detail-label">Bukti foto</div>
+            @include('partials.bukti-galeri')
         </div>
     </div>
 </section>
 
-@if ($laporan->status === \App\Models\LaporanPelanggaran::MENUNGGU)
+@if ($pencatatan)
 <section class="section">
-    <div class="section-heading"><h2>Keputusan</h2></div>
-
-    @if ($bobot && $periode)
-        <div class="info-box">
-            Jika disetujui, siswa mendapat <strong>{{ $bobot->nilai_poin }} poin</strong>
-            (bobot berlaku pada tanggal kejadian). Periode poin: <strong>{{ $periode->nama_periode }}</strong>.
-            Akumulasi poin siswa di periode ini saat ini: <strong>{{ $akumulasi }}</strong>
-            &rarr; setelah disetujui: <strong>{{ $akumulasi + $bobot->nilai_poin }}</strong>.
-        </div>
-    @else
-        <div class="info-box warn">
-            @if (! $bobot) Bobot poin untuk jenis pelanggaran ini belum dikonfigurasi pada tanggal kejadian. @endif
-            @if (! $periode) Periode poin aktif untuk tanggal kejadian belum dikonfigurasi. @endif
-            Laporan belum bisa disetujui sampai Admin melengkapinya. Laporan tetap bisa ditolak.
-        </div>
-    @endif
-
-    <div class="action-grid">
-        <form method="POST" action="{{ route('kesiswaan.laporan.setujui', $laporan) }}" class="form-card"
-              onsubmit="return confirm('Setujui laporan ini? Poin akan dicatat.');">
-            @csrf
-            <h3>Setujui Laporan</h3>
-            <div class="form-group">
-                <label for="catatan_setuju">Catatan pemeriksaan (opsional)</label>
-                <textarea id="catatan_setuju" name="catatan_pemeriksaan" rows="3" class="form-control"></textarea>
-            </div>
-            <button type="submit" class="btn-solid" @disabled(! ($bobot && $periode))>Setujui</button>
-        </form>
-
-        <form method="POST" action="{{ route('kesiswaan.laporan.tolak', $laporan) }}" class="form-card"
-              onsubmit="return confirm('Tolak laporan ini? Tidak ada poin yang dicatat.');">
-            @csrf
-            <h3>Tolak Laporan</h3>
-            <div class="form-group">
-                <label for="alasan_penolakan">Alasan penolakan</label>
-                <textarea id="alasan_penolakan" name="alasan_penolakan" rows="3" class="form-control" required>{{ old('alasan_penolakan') }}</textarea>
-                @error('alasan_penolakan') <div class="form-error">{{ $message }}</div> @enderror
-            </div>
-            <button type="submit" class="btn-danger">Tolak</button>
-        </form>
+    <div class="section-heading"><h2>Pencatatan Poin</h2></div>
+    <div class="info-box">
+        Laporan ini mencatat <strong>{{ $pencatatan->poin_diberikan }} poin</strong>
+        pada periode <strong>{{ $pencatatan->nama_periode }}</strong>.
+        Akumulasi poin siswa di periode ini: <strong>{{ $akumulasi }}</strong>.
+        <a href="{{ route('kesiswaan.poin.show', [$laporan->siswa_id, $pencatatan->periode_poin_id]) }}" class="link-ikon">
+            Lihat poin siswa <x-ikon name="arrow" :size="16" /></a>
     </div>
 </section>
-@elseif ($pemeriksaan)
+@endif
+
+@error('aksi')
+    <div class="alert alert-error">{{ $message }}</div>
+@enderror
+
+@if ($bisaDikoreksi)
 <section class="section">
-    <div class="section-heading"><h2>Hasil Pemeriksaan</h2></div>
-    <div class="panel"><div class="panel-body">
-        <div class="detail-grid">
-            <div><div class="detail-label">Keputusan</div>
-                <div class="detail-value">{{ ucfirst($pemeriksaan->keputusan) }}</div></div>
-            <div><div class="detail-label">Pemeriksa</div>
-                <div class="detail-value">{{ $pemeriksaan->nama_pemeriksa }}</div></div>
-            <div><div class="detail-label">Waktu</div>
-                <div class="detail-value">{{ \Carbon\Carbon::parse($pemeriksaan->waktu_pemeriksaan)->translatedFormat('d F Y H:i') }}</div></div>
-        </div>
-        @if ($pemeriksaan->alasan_penolakan)
-            <div class="detail-label">Alasan penolakan</div>
-            <p class="detail-text">{{ $pemeriksaan->alasan_penolakan }}</p>
-        @endif
-        @if ($pemeriksaan->catatan_pemeriksaan)
-            <div class="detail-label">Catatan pemeriksaan</div>
-            <p class="detail-text">{{ $pemeriksaan->catatan_pemeriksaan }}</p>
-        @endif
-    </div></div>
+    <div class="section-heading"><h2>Koreksi Laporan</h2></div>
+    <details class="koreksi-box">
+        <summary class="link-ikon"><x-ikon name="warning" :size="16" /> Laporan ini keliru? Koreksi di sini</summary>
+        <form method="POST" action="{{ route('kesiswaan.laporan.koreksi', $laporan) }}" class="form-card"
+              onsubmit="return confirm('Koreksi laporan ini? Poin yang tercatat akan dihapus.');">
+            @csrf
+            <div class="form-group">
+                <label for="alasan">Alasan koreksi</label>
+                <textarea id="alasan" name="alasan" rows="3" class="form-control" required>{{ old('alasan') }}</textarea>
+                <div class="form-hint">Hanya untuk laporan yang salah orang atau salah jenis. Tidak bisa dilakukan bila pelanggaran sudah dipakai untuk tindak lanjut atau surat.</div>
+                @error('alasan') <div class="form-error">{{ $message }}</div> @enderror
+            </div>
+            <button type="submit" class="btn-danger">Koreksi Laporan</button>
+        </form>
+    </details>
+</section>
+@elseif ($alasanTerkunci)
+<section class="section">
+    <div class="section-heading"><h2>Koreksi Laporan</h2></div>
+    <div class="info-box">
+        Laporan ini <strong>tidak bisa dikoreksi</strong> karena pelanggarannya sudah dipakai untuk
+        <strong>{{ $alasanTerkunci }}</strong>.
+        Agar data tetap konsisten, hapus dulu tindak lanjut atau surat yang memakainya, lalu tombol koreksi akan muncul di sini.
+    </div>
 </section>
 @endif
 

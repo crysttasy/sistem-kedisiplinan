@@ -11,6 +11,16 @@ use Illuminate\Support\Facades\DB;
 
 class LogAktivitasController extends Controller
 {
+    /** Pilihan jenis aktivitas => awalan teks aktivitas. */
+    private const JENIS = [
+        'login'   => ['Login & logout', ['Login', 'Logout']],
+        'halaman' => ['Membuka halaman', ['Membuka']],
+        'tambah'  => ['Menambah data', ['Tambah']],
+        'ubah'    => ['Mengubah data', ['Ubah']],
+        'hapus'   => ['Menghapus data', ['Hapus']],
+        'cetak'   => ['Mencetak', ['Cetak']],
+    ];
+
     public function index(Request $request)
     {
         [$q, $f] = $this->query($request);
@@ -21,7 +31,7 @@ class LogAktivitasController extends Controller
                 ->whereIn('id', DB::table('log_aktivitas')->whereNotNull('user_id')->select('user_id'))
                 ->orderBy('name')
                 ->get(['id', 'name', 'username']),
-            'aktivitasList' => DB::table('log_aktivitas')->distinct()->orderBy('aktivitas')->pluck('aktivitas'),
+            'jenisList'     => self::JENIS,
         ] + $f);
     }
 
@@ -39,8 +49,8 @@ class LogAktivitasController extends Controller
                 $filter[] = 'Pengguna: ' . $u->name;
             }
         }
-        if ($f['aktivitas'] !== '') {
-            $filter[] = 'Aktivitas: ' . $f['aktivitas'];
+        if (isset(self::JENIS[$f['aktivitas']])) {
+            $filter[] = 'Jenis: ' . self::JENIS[$f['aktivitas']][0];
         }
         if ($f['dari']) {
             $filter[] = 'Dari: ' . Carbon::parse($f['dari'])->format('d/m/Y');
@@ -74,14 +84,18 @@ class LogAktivitasController extends Controller
     private function query(Request $request): array
     {
         $userId    = (int) $request->query('pengguna');
-        $aktivitas = (string) $request->query('aktivitas');
+        $aktivitas = (string) $request->query('jenis');
         $dari      = $this->tanggal($request->query('dari'));
         $sampai    = $this->tanggal($request->query('sampai'));
 
         $q = DB::table('log_aktivitas as l')
             ->leftJoin('users as u', 'u.id', '=', 'l.user_id')
             ->when($userId, fn ($w) => $w->where('l.user_id', $userId))
-            ->when($aktivitas !== '', fn ($w) => $w->where('l.aktivitas', $aktivitas))
+            ->when(isset(self::JENIS[$aktivitas]), fn ($w) => $w->where(function ($x) use ($aktivitas) {
+                foreach (self::JENIS[$aktivitas][1] as $awalan) {
+                    $x->orWhere('l.aktivitas', 'like', $awalan . '%');
+                }
+            }))
             ->when($dari, fn ($w) => $w->whereDate('l.waktu_aktivitas', '>=', $dari))
             ->when($sampai, fn ($w) => $w->whereDate('l.waktu_aktivitas', '<=', $sampai))
             ->orderByDesc('l.waktu_aktivitas')

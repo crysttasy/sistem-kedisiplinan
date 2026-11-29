@@ -9,43 +9,35 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Laporan dari OSIS dan Guru Mapel langsung tercatat sebagai pelanggaran.
+ * Kesiswaan tidak lagi menyetujui atau menolak. Halaman ini untuk memantau,
+ * melihat bukti, dan (bila perlu) mengoreksi laporan yang keliru.
+ */
 class PemeriksaanController extends Controller
 {
-    private function bobotBerlaku(int $jenisId, string $tanggal)
-    {
-        return DB::table('bobot_poin')
-            ->where('jenis_pelanggaran_id', $jenisId)
-            ->whereDate('tanggal_mulai_berlaku', '<=', $tanggal)
-            ->where(function ($q) use ($tanggal) {
-                $q->whereNull('tanggal_selesai_berlaku')
-                  ->orWhereDate('tanggal_selesai_berlaku', '>=', $tanggal);
-            })
-            ->orderByDesc('tanggal_mulai_berlaku')
-            ->first();
-    }
-
-    private function periodeBerlaku(string $tanggal)
-    {
-        return DB::table('periode_poin')
-            ->where('status', 'aktif')
-            ->whereDate('tanggal_mulai', '<=', $tanggal)
-            ->whereDate('tanggal_selesai', '>=', $tanggal)
-            ->first();
-    }
-
     public function index(Request $request)
     {
+        $status = $request->query('status');
+        $cari   = trim((string) $request->query('cari'));
+
         $laporan = LaporanPelanggaran::with(['siswa', 'jenis', 'pelapor'])
-            ->where('status', LaporanPelanggaran::MENUNGGU)
-            ->orderBy('waktu_dilaporkan', 'asc')
-            ->paginate(10);
+            ->withCount('bukti')
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->when($cari, fn ($q) => $q->whereHas(
+                'siswa',
+                fn ($s) => $s->where('nama_siswa', 'like', "%{$cari}%")->orWhere('nis', 'like', "%{$cari}%")
+            ))
+            ->latest('waktu_dilaporkan')
+            ->paginate(12)
+            ->withQueryString();
 
         $kelasMap = DB::table('riwayat_kelas_siswa as rk')
             ->join('kelas as k', 'k.id', '=', 'rk.kelas_id')
             ->whereIn('rk.id', $laporan->pluck('riwayat_kelas_siswa_id'))
             ->pluck('k.nama_kelas', 'rk.id');
 
-        return view('kesiswaan.laporan.index', compact('laporan', 'kelasMap'));
+        return view('kesiswaan.laporan.index', compact('laporan', 'kelasMap', 'status', 'cari'));
     }
 
     public function show(LaporanPelanggaran $laporan)
@@ -64,87 +56,86 @@ class PemeriksaanController extends Controller
             ->where('rk.id', $laporan->riwayat_kelas_siswa_id)
             ->value('k.nama_kelas');
 
-        $tanggal = $laporan->waktu_kejadian->toDateString();
-        $bobot   = $this->bobotBerlaku($laporan->jenis_pelanggaran_id, $tanggal);
-        $periode = $this->periodeBerlaku($tanggal);
+        $pencatatan = DB::table('riwayat_pelanggaran as rp')
+            ->join('periode_poin as p', 'p.id', '=', 'rp.periode_poin_id')
+            ->where('rp.laporan_pelanggaran_id', $laporan->id)
+            ->first(['rp.id', 'rp.poin_diberikan', 'p.nama_periode', 'rp.periode_poin_id']);
 
-        $akumulasi = $periode
+        $akumulasi = $pencatatan
             ? (int) DB::table('riwayat_pelanggaran')
                 ->where('siswa_id', $laporan->siswa_id)
-                ->where('periode_poin_id', $periode->id)
+                ->where('periode_poin_id', $pencatatan->periode_poin_id)
                 ->sum('poin_diberikan')
             : null;
 
-        $pemeriksaan = DB::table('pemeriksaan_pelanggaran as pp')
-            ->join('users as u', 'u.id', '=', 'pp.pemeriksa_id')
-            ->where('pp.laporan_pelanggaran_id', $laporan->id)
-            ->first(['pp.*', 'u.name as nama_pemeriksa']);
+        $bisaDikoreksi = $this->bisaDikoreksi($laporan, $pencatatan);
+
+        // Bila tidak bisa dikoreksi padahal masih tercatat, tampilkan alasannya (bukan menghilang diam-diam).
+        $alasanTerkunci = null;
+        if ($laporan->status === LaporanPelanggaran::DISETUJUI && ! $bisaDikoreksi && $pencatatan) {
+            $dipakaiTindakLanjut = DB::table('detail_tindak_lanjut')->where('riwayat_pelanggaran_id', $pencatatan->id)->exists();
+            $dipakaiSurat        = DB::table('detail_surat_pelanggaran')->where('riwayat_pelanggaran_id', $pencatatan->id)->exists();
+
+            $alasanTerkunci = match (true) {
+                $dipakaiTindakLanjut && $dipakaiSurat => 'tindak lanjut dan surat',
+                $dipakaiTindakLanjut                  => 'tindak lanjut',
+                default                               => 'surat',
+            };
+        }
 
         return view('kesiswaan.laporan.show', compact(
-            'laporan', 'kelas', 'bobot', 'periode', 'akumulasi', 'pemeriksaan', 'kembali'
+            'laporan', 'kelas', 'pencatatan', 'akumulasi', 'kembali', 'bisaDikoreksi', 'alasanTerkunci'
         ));
     }
 
-    public function setujui(Request $request, LaporanPelanggaran $laporan)
+    /**
+     * Mengoreksi laporan yang keliru: pencatatan poin dihapus dan laporan ditandai "Dikoreksi".
+     * Tidak bisa dilakukan bila pelanggaran sudah dipakai untuk tindak lanjut atau surat.
+     */
+    public function koreksi(Request $request, LaporanPelanggaran $laporan)
     {
         $data = $request->validate([
-            'catatan_pemeriksaan' => ['nullable', 'string', 'max:500'],
+            'alasan' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'alasan.required' => 'Alasan koreksi wajib diisi.',
+            'alasan.min'      => 'Alasan koreksi minimal 5 karakter.',
         ]);
 
         $error = DB::transaction(function () use ($laporan, $data, $request) {
             $terkini = LaporanPelanggaran::lockForUpdate()->find($laporan->id);
 
-            if ($terkini->status !== LaporanPelanggaran::MENUNGGU) {
-                return 'Laporan sudah tidak berstatus menunggu pemeriksaan (mungkin dibatalkan atau sudah diputuskan).';
+            if (! $terkini || $terkini->status !== LaporanPelanggaran::DISETUJUI) {
+                return 'Laporan ini sudah tidak berstatus tercatat.';
             }
 
-            $tanggal = $terkini->waktu_kejadian->toDateString();
-            $bobot   = $this->bobotBerlaku($terkini->jenis_pelanggaran_id, $tanggal);
-            $periode = $this->periodeBerlaku($tanggal);
+            $riwayat = DB::table('riwayat_pelanggaran')
+                ->where('laporan_pelanggaran_id', $terkini->id)
+                ->first();
 
-            if (! $bobot) {
-                return 'Bobot poin untuk jenis pelanggaran ini belum dikonfigurasi pada tanggal kejadian. Hubungi Admin.';
+            if ($riwayat) {
+                $dipakai = DB::table('detail_tindak_lanjut')->where('riwayat_pelanggaran_id', $riwayat->id)->exists()
+                    || DB::table('detail_surat_pelanggaran')->where('riwayat_pelanggaran_id', $riwayat->id)->exists();
+
+                if ($dipakai) {
+                    return 'Pelanggaran ini sudah dipakai untuk tindak lanjut atau surat sehingga tidak bisa dikoreksi.';
+                }
+
+                DB::table('riwayat_pelanggaran')->where('id', $riwayat->id)->delete();
             }
-            if (! $periode) {
-                return 'Periode poin aktif untuk tanggal kejadian belum dikonfigurasi. Hubungi Admin.';
-            }
 
-            $now = now();
-
-            DB::table('pemeriksaan_pelanggaran')->insert([
-                'laporan_pelanggaran_id' => $terkini->id,
-                'pemeriksa_id'           => $request->user()->id,
-                'keputusan'              => 'disetujui',
-                'catatan_pemeriksaan'    => $data['catatan_pemeriksaan'] ?? null,
-                'alasan_penolakan'       => null,
-                'waktu_pemeriksaan'      => $now,
-                'created_at'             => $now,
-                'updated_at'             => $now,
+            $terkini->update([
+                'status'            => LaporanPelanggaran::DIBATALKAN,
+                'dibatalkan_at'     => now(),
+                'alasan_pembatalan' => $data['alasan'],
             ]);
-
-            $terkini->update(['status' => LaporanPelanggaran::DISETUJUI]);
 
             RiwayatStatusLaporan::create([
                 'laporan_pelanggaran_id' => $terkini->id,
                 'user_id'                => $request->user()->id,
-                'status_sebelumnya'      => LaporanPelanggaran::MENUNGGU,
-                'status_baru'            => LaporanPelanggaran::DISETUJUI,
-                'keterangan'             => $data['catatan_pemeriksaan'] ?? 'Laporan disetujui.',
-                'waktu_perubahan'        => $now,
-            ]);
-
-            DB::table('riwayat_pelanggaran')->insert([
-                'laporan_pelanggaran_id' => $terkini->id,
-                'siswa_id'               => $terkini->siswa_id,
-                'jenis_pelanggaran_id'   => $terkini->jenis_pelanggaran_id,
-                'bobot_poin_id'          => $bobot->id,
-                'periode_poin_id'        => $periode->id,
-                'poin_diberikan'         => $bobot->nilai_poin,
-                'waktu_kejadian'         => $terkini->waktu_kejadian,
-                'waktu_disetujui'        => $now,
-                'keterangan'             => $data['catatan_pemeriksaan'] ?? null,
-                'created_at'             => $now,
-                'updated_at'             => $now,
+                'status_sebelumnya'      => LaporanPelanggaran::DISETUJUI,
+                'status_baru'            => LaporanPelanggaran::DIBATALKAN,
+                'keterangan'             => 'Dikoreksi Kesiswaan: ' . $data['alasan'],
+                'waktu_perubahan'        => now(),
             ]);
 
             return null;
@@ -154,63 +145,23 @@ class PemeriksaanController extends Controller
             return back()->withErrors(['aksi' => $error]);
         }
 
-        CatatAktivitas::catat('Laporan disetujui', 'Laporan #' . $laporan->id . ' disetujui dan dicatat sebagai pelanggaran resmi.');
+        CatatAktivitas::catat('Laporan dikoreksi', 'Laporan #' . $laporan->id . '. Alasan: ' . Str::limit($data['alasan'], 150));
 
         return redirect()->route('kesiswaan.laporan.show', $laporan)
-            ->with('success', 'Laporan disetujui dan dicatat sebagai pelanggaran resmi.');
+            ->with('success', 'Laporan dikoreksi. Poin yang tercatat sudah dihapus.');
     }
 
-    public function tolak(Request $request, LaporanPelanggaran $laporan)
+    private function bisaDikoreksi(LaporanPelanggaran $laporan, ?object $pencatatan): bool
     {
-        $data = $request->validate([
-            'alasan_penolakan'    => ['required', 'string', 'min:5', 'max:500'],
-            'catatan_pemeriksaan' => ['nullable', 'string', 'max:500'],
-        ], [
-            'alasan_penolakan.required' => 'Alasan penolakan wajib diisi.',
-            'alasan_penolakan.min'      => 'Alasan penolakan minimal 5 karakter.',
-        ]);
-
-        $error = DB::transaction(function () use ($laporan, $data, $request) {
-            $terkini = LaporanPelanggaran::lockForUpdate()->find($laporan->id);
-
-            if ($terkini->status !== LaporanPelanggaran::MENUNGGU) {
-                return 'Laporan sudah tidak berstatus menunggu pemeriksaan (mungkin dibatalkan atau sudah diputuskan).';
-            }
-
-            $now = now();
-
-            DB::table('pemeriksaan_pelanggaran')->insert([
-                'laporan_pelanggaran_id' => $terkini->id,
-                'pemeriksa_id'           => $request->user()->id,
-                'keputusan'              => 'ditolak',
-                'catatan_pemeriksaan'    => $data['catatan_pemeriksaan'] ?? null,
-                'alasan_penolakan'       => $data['alasan_penolakan'],
-                'waktu_pemeriksaan'      => $now,
-                'created_at'             => $now,
-                'updated_at'             => $now,
-            ]);
-
-            $terkini->update(['status' => LaporanPelanggaran::DITOLAK]);
-
-            RiwayatStatusLaporan::create([
-                'laporan_pelanggaran_id' => $terkini->id,
-                'user_id'                => $request->user()->id,
-                'status_sebelumnya'      => LaporanPelanggaran::MENUNGGU,
-                'status_baru'            => LaporanPelanggaran::DITOLAK,
-                'keterangan'             => $data['alasan_penolakan'],
-                'waktu_perubahan'        => $now,
-            ]);
-
-            return null;
-        });
-
-        if ($error) {
-            return back()->withErrors(['aksi' => $error]);
+        if ($laporan->status !== LaporanPelanggaran::DISETUJUI) {
+            return false;
         }
 
-        CatatAktivitas::catat('Laporan ditolak', 'Laporan #' . $laporan->id . '. Alasan: ' . Str::limit($data['alasan_penolakan'], 150));
+        if (! $pencatatan) {
+            return true;
+        }
 
-        return redirect()->route('kesiswaan.laporan.show', $laporan)
-            ->with('success', 'Laporan ditolak. Tidak ada poin yang ditambahkan.');
+        return ! DB::table('detail_tindak_lanjut')->where('riwayat_pelanggaran_id', $pencatatan->id)->exists()
+            && ! DB::table('detail_surat_pelanggaran')->where('riwayat_pelanggaran_id', $pencatatan->id)->exists();
     }
 }

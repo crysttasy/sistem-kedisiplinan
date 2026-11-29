@@ -3,7 +3,7 @@
 @section('title', 'Riwayat Konfigurasi')
 @section('role', 'Admin')
 @section('heading', 'Riwayat Konfigurasi')
-@section('subheading', 'Catatan perubahan aturan kedisiplinan (kategori, jenis, bobot poin, konsekuensi, aturan, periode poin). Halaman ini hanya untuk dibaca.')
+@section('subheading', 'Semua tambah, ubah, dan hapus data yang dilakukan oleh semua role, lengkap dengan nilai sebelum dan sesudah. Halaman ini hanya untuk dibaca.')
 
 @section('content')
 <section class="section">
@@ -14,7 +14,7 @@
 
     <form method="GET" class="filter-bar">
         <select name="kode" class="form-control">
-            <option value="">Semua konfigurasi</option>
+            <option value="">Semua data</option>
             @foreach ($konfigurasi as $k => $label)
                 <option value="{{ $k }}" @selected($kode === $k)>{{ $label }}</option>
             @endforeach
@@ -33,7 +33,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9719;</div>
+                <div class="empty-state-icon"><x-ikon name="history" :size="30" /></div>
                 <h3>Belum Ada Riwayat</h3>
                 <p>Perubahan aturan kedisiplinan yang dilakukan mulai sekarang akan tercatat di sini.</p>
             </div>
@@ -41,7 +41,7 @@
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
-                        <tr><th>Waktu</th><th>Pengguna</th><th>Konfigurasi</th><th>Jenis</th><th>Rincian</th></tr>
+                        <tr><th>Waktu</th><th>Pengguna</th><th>Data</th><th>Jenis</th><th>Rincian</th></tr>
                     </thead>
                     <tbody>
                         @foreach ($data as $r)
@@ -68,7 +68,7 @@
                                             </table>
                                         </details>
                                     @else
-                                        -
+                                        {{ $r->keterangan ?: '-' }}
                                     @endif
                                 </td>
                             </tr>

@@ -8,58 +8,170 @@ use Illuminate\Support\Facades\DB;
 
 class WaliKelasController extends Controller
 {
+    public function dashboard(Request $request)
+    {
+        $kelasIds = $this->kelasPerwalian($request);
+        $periode  = $this->periodeBerjalan();
+
+        $kelas = DB::table('kelas')->whereIn('id', $kelasIds)->orderBy('nama_kelas')->pluck('nama_kelas');
+
+        $jumlahSiswa = $this->queryAnggota($kelasIds)->count('s.id');
+
+        $ringkas = (object) ['jumlah' => 0, 'poin' => 0, 'siswa' => 0];
+        $perhatian = collect();
+
+        if ($periode) {
+            $ringkas = $this->queryPelanggaran($kelasIds)
+                ->where('rp.periode_poin_id', $periode->id)
+                ->selectRaw('COUNT(rp.id) as jumlah, COALESCE(SUM(rp.poin_diberikan), 0) as poin, COUNT(DISTINCT rp.siswa_id) as siswa')
+                ->first();
+
+            $memo = [];
+            $perhatian = $this->queryAnggota($kelasIds)
+                ->join('riwayat_pelanggaran as rp', function ($j) use ($periode) {
+                    $j->on('rp.siswa_id', '=', 's.id')->where('rp.periode_poin_id', $periode->id);
+                })
+                ->groupBy('s.id', 's.nama_siswa', 's.nis', 'k.nama_kelas')
+                ->orderByDesc('total_poin')
+                ->orderBy('s.nama_siswa')
+                ->limit(5)
+                ->selectRaw('s.id, s.nama_siswa, s.nis, k.nama_kelas, COUNT(rp.id) as jumlah, SUM(rp.poin_diberikan) as total_poin')
+                ->get()
+                ->each(function ($r) use ($periode, &$memo) {
+                    [$r->status_teks, $r->status_kelas] = $this->statusPoin((int) $r->total_poin, (int) $periode->id, $memo);
+                });
+        }
+
+        $terbaru = $this->queryPelanggaran($kelasIds)
+            ->orderByDesc('rp.waktu_kejadian')
+            ->limit(6)
+            ->select($this->kolomPelanggaran())
+            ->get();
+
+        $suratQuery = DB::table('surat as su')
+            ->join('siswa as s', 's.id', '=', 'su.siswa_id')
+            ->where('su.status', 'diterbitkan')
+            ->whereIn('su.siswa_id', $this->siswaKelasPerwalian($request));
+
+        $jumlahSurat = (clone $suratQuery)->count('su.id');
+        $suratTerbaru = $suratQuery
+            ->orderByDesc('su.waktu_diterbitkan')->orderByDesc('su.id')
+            ->limit(3)
+            ->get(['su.id', 'su.nomor_surat', 'su.perihal', 'su.tanggal_surat', 's.nama_siswa']);
+
+        return view('dashboards.wali-kelas', compact(
+            'kelas', 'periode', 'jumlahSiswa', 'ringkas', 'perhatian', 'terbaru', 'jumlahSurat', 'suratTerbaru'
+        ));
+    }
+
     public function siswa(Request $request)
     {
         $cari     = trim((string) $request->query('cari'));
         $kelasIds = $this->kelasPerwalian($request);
+        $periode  = $this->periodeBerjalan();
 
-        $siswa = DB::table('riwayat_kelas_siswa as rk')
-            ->join('siswa as s', 's.id', '=', 'rk.siswa_id')
-            ->join('kelas as k', 'k.id', '=', 'rk.kelas_id')
-            ->whereIn('rk.kelas_id', $kelasIds)
-            ->where('rk.status', 'aktif')
-            ->whereNull('s.deleted_at')
-            ->when($cari, fn ($q) => $q->where('s.nama_siswa', 'like', "%{$cari}%"))
+        $siswa = $this->queryAnggota($kelasIds)
+            ->when($cari, fn ($q) => $q->where(function ($w) use ($cari) {
+                $w->where('s.nama_siswa', 'like', "%{$cari}%")->orWhere('s.nis', 'like', "%{$cari}%");
+            }))
             ->orderBy('k.nama_kelas')
             ->orderBy('s.nama_siswa')
-            ->get(['s.id', 's.nama_siswa', 's.nis', 'k.nama_kelas']);
+            ->get(['s.id', 's.nama_siswa', 's.nis', 's.jenis_kelamin', 'k.nama_kelas']);
 
         // Poin dan jumlah pelanggaran pada periode yang sedang berjalan
-        $periodeIds = DB::table('periode_poin')
-            ->where('status', 'aktif')
-            ->whereDate('tanggal_mulai', '<=', now())
-            ->whereDate('tanggal_selesai', '>=', now())
-            ->pluck('id');
+        $poin = $periode
+            ? DB::table('riwayat_pelanggaran')
+                ->whereIn('siswa_id', $siswa->pluck('id'))
+                ->where('periode_poin_id', $periode->id)
+                ->groupBy('siswa_id')
+                ->selectRaw('siswa_id, SUM(poin_diberikan) as total_poin, COUNT(*) as jumlah')
+                ->get()
+                ->keyBy('siswa_id')
+            : collect();
 
-        $poin = DB::table('riwayat_pelanggaran')
-            ->whereIn('siswa_id', $siswa->pluck('id'))
-            ->whereIn('periode_poin_id', $periodeIds)
-            ->groupBy('siswa_id')
-            ->selectRaw('siswa_id, SUM(poin_diberikan) as total_poin, COUNT(*) as jumlah')
-            ->get()
-            ->keyBy('siswa_id');
+        $memo = [];
+        $siswa->each(function ($r) use ($poin, $periode, &$memo) {
+            $r->jumlah     = (int) ($poin[$r->id]->jumlah ?? 0);
+            $r->total_poin = (int) ($poin[$r->id]->total_poin ?? 0);
+            [$r->status_teks, $r->status_kelas] = $this->statusPoin($r->total_poin, $periode?->id, $memo);
+        });
 
-        return view('walikelas.siswa.index', compact('siswa', 'poin', 'cari'));
+        return view('walikelas.siswa.index', compact('siswa', 'cari', 'periode'));
+    }
+
+    /**
+     * Profil lengkap satu siswa di kelas perwalian: biodata, poin per periode, riwayat pelanggaran, surat.
+     */
+    public function siswaDetail(Request $request, int $siswa)
+    {
+        $kelasIds = $this->kelasPerwalian($request);
+
+        $profil = $this->queryAnggota($kelasIds)
+            ->where('s.id', $siswa)
+            ->first([
+                's.id', 's.nis', 's.nisn', 's.nama_siswa', 's.jenis_kelamin', 's.tempat_lahir',
+                's.tanggal_lahir', 's.alamat', 's.nomor_telepon', 'k.nama_kelas',
+            ]);
+
+        // 404 (bukan 403) supaya keberadaan siswa kelas lain tidak terungkap
+        abort_unless($profil, 404);
+
+        $periode = $this->periodeBerjalan();
+
+        $perPeriode = DB::table('riwayat_pelanggaran as rp')
+            ->join('periode_poin as p', 'p.id', '=', 'rp.periode_poin_id')
+            ->where('rp.siswa_id', $siswa)
+            ->groupBy('p.id', 'p.nama_periode', 'p.tanggal_mulai')
+            ->orderByDesc('p.tanggal_mulai')
+            ->selectRaw('p.id, p.nama_periode, COUNT(rp.id) as jumlah, SUM(rp.poin_diberikan) as total_poin')
+            ->get();
+
+        $poinBerjalan = (int) ($perPeriode->firstWhere('id', $periode?->id)->total_poin ?? 0);
+        $memo = [];
+        [$statusTeks, $statusKelas] = $this->statusPoin($poinBerjalan, $periode?->id, $memo);
+
+        $riwayat = $this->queryPelanggaran($kelasIds)
+            ->where('rp.siswa_id', $siswa)
+            ->orderByDesc('rp.waktu_kejadian')
+            ->select($this->kolomPelanggaran())
+            ->get();
+
+        $surat = DB::table('surat')
+            ->where('siswa_id', $siswa)
+            ->where('status', 'diterbitkan')
+            ->orderByDesc('waktu_diterbitkan')->orderByDesc('id')
+            ->get(['id', 'nomor_surat', 'perihal', 'tanggal_surat']);
+
+        return view('walikelas.siswa.show', compact(
+            'profil', 'periode', 'perPeriode', 'poinBerjalan', 'statusTeks', 'statusKelas', 'riwayat', 'surat'
+        ));
     }
 
     public function pelanggaran(Request $request)
     {
-        $cari = trim((string) $request->query('cari'));
+        $cari      = trim((string) $request->query('cari'));
+        $periodeId = $request->query('periode');
+        $kelasIds  = $this->kelasPerwalian($request);
 
-        $data = DB::table('riwayat_pelanggaran as rp')
-            ->join('siswa as s', 's.id', '=', 'rp.siswa_id')
-            ->join('jenis_pelanggaran as j', 'j.id', '=', 'rp.jenis_pelanggaran_id')
-            ->whereIn('rp.siswa_id', $this->siswaKelasPerwalian($request))
-            ->when($cari, fn ($q) => $q->where('s.nama_siswa', 'like', "%{$cari}%"))
+        $dasar = $this->queryPelanggaran($kelasIds)
+            ->when($cari, fn ($q) => $q->where(function ($w) use ($cari) {
+                $w->where('s.nama_siswa', 'like', "%{$cari}%")->orWhere('s.nis', 'like', "%{$cari}%");
+            }))
+            ->when($periodeId, fn ($q) => $q->where('rp.periode_poin_id', $periodeId));
+
+        $ringkas = (clone $dasar)
+            ->selectRaw('COUNT(rp.id) as jumlah, COALESCE(SUM(rp.poin_diberikan), 0) as poin, COUNT(DISTINCT rp.siswa_id) as siswa')
+            ->first();
+
+        $data = $dasar
             ->orderByDesc('rp.waktu_kejadian')
-            ->select([
-                'rp.id', 'rp.waktu_kejadian', 'rp.poin_diberikan', 'rp.keterangan',
-                's.nama_siswa', 'j.nama_pelanggaran',
-            ])
+            ->select($this->kolomPelanggaran())
             ->paginate(15)
             ->withQueryString();
 
-        return view('walikelas.pelanggaran.index', compact('data', 'cari'));
+        $periodeList = DB::table('periode_poin')->orderByDesc('tanggal_mulai')->get(['id', 'nama_periode']);
+
+        return view('walikelas.pelanggaran.index', compact('data', 'cari', 'ringkas', 'periodeList', 'periodeId'));
     }
 
     public function rekap(Request $request)
@@ -148,6 +260,91 @@ class WaliKelasController extends Controller
             'waliKelas'   => $request->user()->name,
             'pencetak'    => $request->user()->name,
         ]);
+    }
+
+    // ---------- helper tampilan ----------
+
+    /** Periode poin yang sedang berjalan hari ini (null bila belum ada). */
+    private function periodeBerjalan(): ?object
+    {
+        $hari = now()->toDateString();
+
+        return DB::table('periode_poin')
+            ->where('status', 'aktif')
+            ->where('tanggal_mulai', '<=', $hari)
+            ->where('tanggal_selesai', '>=', $hari)
+            ->orderByDesc('tanggal_mulai')
+            ->first();
+    }
+
+    /** Siswa aktif di kelas perwalian (satu baris per siswa, dengan nama kelasnya). */
+    private function queryAnggota($kelasIds)
+    {
+        return DB::table('riwayat_kelas_siswa as rk')
+            ->join('siswa as s', 's.id', '=', 'rk.siswa_id')
+            ->join('kelas as k', 'k.id', '=', 'rk.kelas_id')
+            ->whereIn('rk.kelas_id', $kelasIds)
+            ->where('rk.status', 'aktif')
+            ->whereNull('s.deleted_at');
+    }
+
+    /** Pelanggaran resmi siswa di kelas perwalian, lengkap dengan jenis, periode, dan pelapor. */
+    private function queryPelanggaran($kelasIds)
+    {
+        $idSiswa = DB::table('riwayat_kelas_siswa')
+            ->whereIn('kelas_id', $kelasIds)
+            ->where('status', 'aktif')
+            ->select('siswa_id');
+
+        return DB::table('riwayat_pelanggaran as rp')
+            ->join('laporan_pelanggaran as lp', 'lp.id', '=', 'rp.laporan_pelanggaran_id')
+            ->join('siswa as s', 's.id', '=', 'rp.siswa_id')
+            ->join('riwayat_kelas_siswa as rkl', 'rkl.id', '=', 'lp.riwayat_kelas_siswa_id')
+            ->join('kelas as k', 'k.id', '=', 'rkl.kelas_id')
+            ->join('jenis_pelanggaran as j', 'j.id', '=', 'rp.jenis_pelanggaran_id')
+            ->leftJoin('kategori_pelanggaran as kt', 'kt.id', '=', 'j.kategori_pelanggaran_id')
+            ->join('periode_poin as p', 'p.id', '=', 'rp.periode_poin_id')
+            ->leftJoin('users as u', 'u.id', '=', 'lp.user_id')
+            ->whereNull('s.deleted_at')
+            ->whereIn('rp.siswa_id', $idSiswa);
+    }
+
+    private function kolomPelanggaran(): array
+    {
+        return [
+            'rp.id', 'rp.siswa_id', 'rp.waktu_kejadian', 'rp.poin_diberikan', 'rp.keterangan',
+            's.nama_siswa', 's.nis', 'k.nama_kelas',
+            'j.kode_pelanggaran', 'j.nama_pelanggaran', 'j.tingkat_pelanggaran',
+            'kt.nama_kategori', 'p.nama_periode',
+            'lp.lokasi', 'lp.peran_pelapor', 'u.name as nama_pelapor',
+        ];
+    }
+
+    /**
+     * Label status poin siswa. Nama aturan diambil dari aturan konsekuensi yang berlaku.
+     * Hasil disimpan per nilai poin supaya tidak menanyakan database berulang kali.
+     *
+     * @return array{0: string, 1: string} [teks, kelas css: aman|waspada|info]
+     */
+    private function statusPoin(int $poin, ?int $periodeId, array &$memo): array
+    {
+        if ($poin <= 0) {
+            return ['Aman', 'aman'];
+        }
+
+        if (! $periodeId) {
+            return ['Ada pelanggaran', 'info'];
+        }
+
+        if (! array_key_exists($poin, $memo)) {
+            $memo[$poin] = RekomendasiKonsekuensi::aturan($periodeId, $poin) ?: null;
+        }
+
+        $aturan = $memo[$poin];
+
+        return ($aturan && $aturan->nama_aturan)
+            ? [$aturan->nama_aturan, 'waspada']
+            : ['Ada pelanggaran', 'info'];
     }
 
     // ---------- helper ----------

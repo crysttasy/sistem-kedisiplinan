@@ -593,7 +593,7 @@
     {{-- HEADER --}}
     <div class="wk-rekap-hero">
         <div class="wk-rekap-hero-label">
-            &#9636; MONITORING KEDISIPLINAN
+            <x-ikon name="chart" :size="14" /> MONITORING KEDISIPLINAN
         </div>
 
         <h2>Rekap Kedisiplinan Siswa</h2>
@@ -608,7 +608,7 @@
     <div class="wk-rekap-filter">
 
         <div class="wk-rekap-filter-info">
-            <div class="wk-rekap-filter-icon">&#9881;</div>
+            <div class="wk-rekap-filter-icon"><x-ikon name="filter" :size="20" /></div>
             <div>
                 <h3>Filter Periode</h3>
                 <p>Pilih periode untuk melihat rekap kedisiplinan.</p>
@@ -632,13 +632,13 @@
             </div>
 
             <button type="submit" class="wk-rekap-btn wk-rekap-btn-primary">
-                &#128269; Terapkan
+                <x-ikon name="search" :size="16" /> Terapkan
             </button>
 
             <a href="{{ route('walikelas.rekap.cetak', ['periode' => $periodeId]) }}"
                target="_blank"
                class="wk-rekap-btn wk-rekap-btn-print">
-                &#128438; Cetak Laporan
+                <x-ikon name="print" :size="16" /> Cetak Laporan
             </a>
 
         </form>
@@ -648,7 +648,7 @@
     <div class="wk-rekap-stats">
 
         <div class="wk-rekap-stat">
-            <div class="wk-rekap-stat-icon blue">&#128101;</div>
+            <div class="wk-rekap-stat-icon blue"><x-ikon name="users" :size="22" /></div>
             <div class="wk-rekap-stat-info">
                 <span>Jumlah Siswa</span>
                 <strong>{{ number_format($totalSiswa, 0, ',', '.') }}</strong>
@@ -656,7 +656,7 @@
         </div>
 
         <div class="wk-rekap-stat">
-            <div class="wk-rekap-stat-icon green">&#128100;</div>
+            <div class="wk-rekap-stat-icon green"><x-ikon name="user" :size="22" /></div>
             <div class="wk-rekap-stat-info">
                 <span>Siswa Melanggar</span>
                 <strong>{{ number_format($siswaMelanggar, 0, ',', '.') }}</strong>
@@ -664,7 +664,7 @@
         </div>
 
         <div class="wk-rekap-stat">
-            <div class="wk-rekap-stat-icon orange">&#9888;</div>
+            <div class="wk-rekap-stat-icon orange"><x-ikon name="warning" :size="22" /></div>
             <div class="wk-rekap-stat-info">
                 <span>Total Pelanggaran</span>
                 <strong>{{ number_format($totalPelanggaran, 0, ',', '.') }}</strong>
@@ -672,7 +672,7 @@
         </div>
 
         <div class="wk-rekap-stat">
-            <div class="wk-rekap-stat-icon purple">&#9733;</div>
+            <div class="wk-rekap-stat-icon purple"><x-ikon name="star" :size="22" /></div>
             <div class="wk-rekap-stat-info">
                 <span>Total Poin</span>
                 <strong>{{ number_format($totalPoin, 0, ',', '.') }}</strong>
@@ -686,7 +686,7 @@
 
         <div class="wk-rekap-panel-header">
             <div class="wk-rekap-panel-title">
-                <div class="wk-rekap-panel-icon">&#128203;</div>
+                <div class="wk-rekap-panel-icon"><x-ikon name="list" :size="22" /></div>
                 <div>
                     <h3>Daftar Kedisiplinan Siswa</h3>
                     <p>Ringkasan pelanggaran dan tahap pembinaan setiap siswa.</p>
@@ -701,7 +701,7 @@
         @if ($siswa->isEmpty())
 
             <div class="wk-rekap-empty">
-                <div class="wk-rekap-empty-icon">&#128203;</div>
+                <div class="wk-rekap-empty-icon"><x-ikon name="list" :size="34" /></div>
                 <h3>Data Siswa Belum Tersedia</h3>
                 <p>
                     Anda belum memiliki penugasan wali kelas yang aktif,
@@ -731,7 +731,7 @@
 
                                 <td>
                                     <div class="wk-rekap-class">
-                                        <div class="wk-rekap-class-icon">&#127979;</div>
+                                        <div class="wk-rekap-class-icon"><x-ikon name="school" :size="22" /></div>
                                         {{ $s->nama_kelas }}
                                     </div>
                                 </td>

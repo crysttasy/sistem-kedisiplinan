@@ -5,13 +5,13 @@
 @section('title', $edit ? 'Ubah Jenis Pelanggaran' : 'Tambah Jenis Pelanggaran')
 @section('role', 'Admin')
 @section('heading', $edit ? 'Ubah Jenis Pelanggaran' : 'Tambah Jenis Pelanggaran')
-@section('subheading', 'Kode terisi otomatis setelah memilih kategori, dan tetap bisa diubah.')
+@section('subheading', 'Atur jenis pelanggaran dan bobot poinnya sekaligus. Kode terisi otomatis setelah memilih kategori.')
 
 @section('content')
 <section class="section">
     <div class="section-heading">
         <h2>{{ $edit ? $jenis->nama_pelanggaran : 'Jenis Baru' }}</h2>
-        <a href="{{ route('admin.jenis-pelanggaran.index') }}">&larr; Kembali</a>
+        <a href="{{ route('admin.jenis-pelanggaran.index') }}" class="link-ikon"><x-ikon name="back" :size="16" /> Kembali</a>
     </div>
 
     <form method="POST" class="form-card" autocomplete="off"
@@ -58,6 +58,32 @@
             @error('tingkat_pelanggaran') <div class="form-error">{{ $message }}</div> @enderror
         </div>
 
+        <div class="form-group bobot-grup">
+            <div class="bobot-judul"><x-ikon name="chart" :size="18" /> Bobot Poin</div>
+
+            <label for="nilai_poin">Poin yang diberikan</label>
+            <input type="number" id="nilai_poin" name="nilai_poin" min="1" max="100000"
+                   value="{{ old('nilai_poin', $bobotTerakhir->nilai_poin ?? '') }}" class="form-control" required>
+            @error('nilai_poin') <div class="form-error">{{ $message }}</div> @enderror
+
+            <label for="berlaku_mulai" style="margin-top:12px;">Berlaku mulai</label>
+            <input type="date" id="berlaku_mulai" name="berlaku_mulai"
+                   value="{{ old('berlaku_mulai', today()->toDateString()) }}" class="form-control">
+            <div class="form-hint">
+                @if ($edit)
+                    Dipakai hanya jika nilai poin diubah. Bobot lama berakhir sehari sebelumnya, sehingga poin yang sudah tercatat tidak berubah.
+                @else
+                    Tanggal mulai bobot ini berlaku.
+                @endif
+            </div>
+            @error('berlaku_mulai') <div class="form-error">{{ $message }}</div> @enderror
+
+            <label for="keterangan_bobot" style="margin-top:12px;">Keterangan bobot (opsional)</label>
+            <input type="text" id="keterangan_bobot" name="keterangan_bobot" maxlength="500"
+                   value="{{ old('keterangan_bobot') }}" class="form-control" placeholder="Contoh: Revisi tata tertib semester genap">
+            @error('keterangan_bobot') <div class="form-error">{{ $message }}</div> @enderror
+        </div>
+
         <div class="form-group">
             <label for="deskripsi">Deskripsi (opsional)</label>
             <textarea id="deskripsi" name="deskripsi" rows="3" class="form-control">{{ old('deskripsi', $jenis->deskripsi ?? '') }}</textarea>
@@ -79,6 +105,30 @@
         </div>
     </form>
 </section>
+
+@if ($edit && $riwayatBobot->isNotEmpty())
+<section class="section">
+    <div class="section-heading"><h2>Riwayat Bobot Poin</h2></div>
+    <div class="panel">
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Poin</th><th>Berlaku Mulai</th><th>Berlaku Sampai</th><th>Keterangan</th><th>Dibuat Oleh</th></tr></thead>
+                <tbody>
+                    @foreach ($riwayatBobot as $b)
+                        <tr>
+                            <td><span class="poin-pill">{{ $b->nilai_poin }}</span></td>
+                            <td>{{ \Carbon\Carbon::parse($b->tanggal_mulai_berlaku)->translatedFormat('d M Y') }}</td>
+                            <td>{{ $b->tanggal_selesai_berlaku ? \Carbon\Carbon::parse($b->tanggal_selesai_berlaku)->translatedFormat('d M Y') : 'Sekarang' }}</td>
+                            <td>{{ $b->keterangan ?: '-' }}</td>
+                            <td>{{ $b->pembuat ?: '-' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+@endif
 
 <script>
     (function () {

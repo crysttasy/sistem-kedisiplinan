@@ -457,7 +457,7 @@
 
         <div class="surat-panel-header">
             <div class="surat-panel-title">
-                <div class="surat-panel-icon">&#128196;</div>
+                <div class="surat-panel-icon"><x-ikon name="file" :size="22" /></div>
                 <div>
                     <h3>Daftar Surat Siswa</h3>
                     <p>Informasi surat yang diterbitkan Kesiswaan</p>
@@ -474,7 +474,7 @@
               class="surat-filter">
 
             <div class="surat-search">
-                <span>&#9906;</span>
+                <span><x-ikon name="search" :size="16" /></span>
                 <input
                     type="text"
                     name="cari"
@@ -484,7 +484,7 @@
             </div>
 
             <button type="submit" class="surat-btn">
-                &#9906; Cari Surat
+                <x-ikon name="search" :size="16" /> Cari Surat
             </button>
 
             @if ($cari)
@@ -498,7 +498,7 @@
         @if ($data->isEmpty())
 
             <div class="surat-empty">
-                <div class="surat-empty-icon">&#128196;</div>
+                <div class="surat-empty-icon"><x-ikon name="mail" :size="34" /></div>
 
                 <h3>
                     {{ $cari ? 'Surat Tidak Ditemukan' : 'Belum Ada Surat' }}

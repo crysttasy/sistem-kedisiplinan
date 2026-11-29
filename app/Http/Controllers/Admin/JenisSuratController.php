@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -100,18 +101,9 @@ class JenisSuratController extends Controller
         $row = DB::table('jenis_surat')->where('id', $jenis)->first();
         abort_unless($row, 404);
 
-        $pesan = 'Jenis surat ini masih punya template sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.';
+        $pesan = DataBerantai::hapus('jenis_surat', $row->id);
 
-        if (DB::table('template_surat')->where('jenis_surat_id', $row->id)->exists()) {
-            return back()->with('error', $pesan);
-        }
-
-        try {
-            DB::table('jenis_surat')->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
+        if ($pesan) {
             return back()->with('error', $pesan);
         }
 

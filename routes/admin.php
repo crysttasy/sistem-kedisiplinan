@@ -14,7 +14,6 @@ use App\Http\Controllers\Admin\SiswaController;
 use App\Http\Controllers\Admin\TahunAjaranController;
 use App\Http\Controllers\Admin\KonsekuensiController;
 use App\Http\Controllers\Admin\PeriodePoinController;
-use App\Http\Controllers\Admin\BobotPoinController;
 use App\Http\Controllers\Admin\AturanKonsekuensiController;
 use App\Http\Controllers\Admin\AngkatanController;
 use App\Http\Controllers\Admin\IdentitasSekolahController;
@@ -27,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 
 
 // Halaman Admin: akun, data master, aturan, dan konfigurasi
-Route::middleware(['auth', 'role:Admin', \App\Http\Middleware\CatatPerubahanAdmin::class])
+Route::middleware(['auth', 'role:Admin'])
     ->prefix('admin')->name('admin.')->group(function () {
         // Akun dan role
         Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
@@ -192,12 +191,8 @@ Route::middleware(['auth', 'role:Admin', \App\Http\Middleware\CatatPerubahanAdmi
         Route::delete('/periode-poin/{periode}', [PeriodePoinController::class, 'destroy'])
             ->whereNumber('periode')->name('periode-poin.destroy');
 
-        // Bobot poin (tanpa ubah: bobot baru = baris baru)
-        Route::get('/bobot-poin', [BobotPoinController::class, 'index'])->name('bobot-poin.index');
-        Route::get('/bobot-poin/buat', [BobotPoinController::class, 'create'])->name('bobot-poin.create');
-        Route::post('/bobot-poin', [BobotPoinController::class, 'store'])->name('bobot-poin.store');
-        Route::delete('/bobot-poin/{bobot}', [BobotPoinController::class, 'destroy'])
-            ->whereNumber('bobot')->name('bobot-poin.destroy');
+        // Bobot poin kini diatur dari halaman Jenis Pelanggaran. Alamat lama dialihkan.
+        Route::redirect('/bobot-poin', '/admin/jenis-pelanggaran')->name('bobot-poin.index');
 
         // Aturan konsekuensi
         Route::get('/aturan-konsekuensi', [AturanKonsekuensiController::class, 'index'])->name('aturan-konsekuensi.index');
@@ -223,12 +218,15 @@ Route::middleware(['auth', 'role:Admin', \App\Http\Middleware\CatatPerubahanAdmi
 
         // Identitas sekolah (satu baris data)
         Route::get('/identitas-sekolah', [IdentitasSekolahController::class, 'edit'])->name('identitas-sekolah.edit');
+        Route::get('/identitas-sekolah/cek-website', [IdentitasSekolahController::class, 'cekWebsite'])->name('identitas-sekolah.cek-website');
         Route::put('/identitas-sekolah', [IdentitasSekolahController::class, 'update'])->name('identitas-sekolah.update');
 
         // Template surat
         Route::get('/template-surat', [TemplateSuratController::class, 'index'])->name('template-surat.index');
         Route::get('/template-surat/buat', [TemplateSuratController::class, 'create'])->name('template-surat.create');
         Route::post('/template-surat', [TemplateSuratController::class, 'store'])->name('template-surat.store');
+        Route::get('/template-surat/{template}/pratinjau', [TemplateSuratController::class, 'pratinjau'])
+            ->whereNumber('template')->name('template-surat.pratinjau');
         Route::get('/template-surat/{template}/ubah', [TemplateSuratController::class, 'edit'])
             ->whereNumber('template')->name('template-surat.edit');
         Route::put('/template-surat/{template}', [TemplateSuratController::class, 'update'])

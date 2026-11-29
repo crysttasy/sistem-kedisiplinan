@@ -29,22 +29,27 @@ class SuratSeeder extends Seeder
                 'jenis_surat_id'        => $id,
                 'nama_template'         => 'Panggilan Orang Tua (contoh)',
                 'versi'                 => '1.0',
-                'perihal'               => 'Panggilan Orang Tua/Wali Siswa',
+                'perihal'               => 'Pemanggilan Orang Tua/Wali Siswa',
                 'isi_template'          => <<<'TXT'
-Yth. Bapak/Ibu Orang Tua/Wali dari
-Nama  : {{nama_siswa}}
-NIS   : {{nis}}
-Kelas : {{kelas}}
+Kepada Yth.
+Bapak/Ibu Orang Tua/Wali dari
+{{nama_siswa}}
+Kelas {{kelas}} (NIS {{nis}})
+di Tempat
 
 Dengan hormat,
 
-Berdasarkan catatan kedisiplinan {{nama_sekolah}}, putra/putri Bapak/Ibu tercatat melakukan pelanggaran sebagai berikut:
+Untuk menjalin hubungan dan komunikasi yang baik antara orang tua/wali siswa dengan pihak {{nama_sekolah}}, serta sebagai wujud tanggung jawab bersama dalam mendidik putra/putri Bapak/Ibu, kami memberitahukan bahwa berdasarkan catatan kedisiplinan, putra/putri Bapak/Ibu tercatat melakukan pelanggaran tata tertib sebagai berikut:
 
 {{daftar_pelanggaran}}
 
-Sehubungan dengan hal tersebut, kami mohon kehadiran Bapak/Ibu di sekolah untuk berdiskusi bersama pihak Kesiswaan. Waktu pertemuan akan disampaikan oleh pihak sekolah.
+Sehubungan dengan hal tersebut, kami mengundang Bapak/Ibu untuk hadir ke sekolah pada:
 
-Demikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.
+Hari/Tanggal : {{hari_panggilan}}, {{tanggal_panggilan}}
+Pukul : {{jam_panggilan}} WIB
+Tempat : {{tempat_panggilan}}
+
+Demikian surat pemberitahuan ini kami sampaikan agar dapat diketahui oleh orang tua/wali siswa. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.
 TXT,
                 'tanggal_mulai_berlaku' => now()->toDateString(),
                 'status'                => 'aktif',
@@ -53,10 +58,34 @@ TXT,
             ]);
         }
 
-        if (! DB::table('penandatangan_surat')->exists()) {
+        // Kepala Sekolah ditetapkan dari data guru (kolom jabatan), lalu penandatangan ditautkan ke guru itu.
+        $kepala = DB::table('guru')->whereNull('deleted_at')->where('jabatan', 'Kepala Sekolah')->first();
+
+        if (! $kepala) {
+            $nip = '196805121993031004';
+
+            DB::table('guru')->updateOrInsert(
+                ['nip' => $nip],
+                [
+                    'nama_guru' => 'Hendra Gunawan', 'gelar_depan' => 'Drs.', 'gelar_belakang' => 'M.Pd.',
+                    'jenis_kelamin' => 'Laki-laki', 'jabatan' => 'Kepala Sekolah',
+                    'status' => 'aktif', 'created_at' => now(), 'updated_at' => now(),
+                ]
+            );
+
+            $kepala = DB::table('guru')->where('nip', $nip)->first();
+        }
+
+        if (! DB::table('penandatangan_surat')->exists() && $kepala) {
+            $nama = trim(trim(($kepala->gelar_depan ?? '') . ' ' . $kepala->nama_guru)
+                . ($kepala->gelar_belakang ? ', ' . $kepala->gelar_belakang : ''));
+
             DB::table('penandatangan_surat')->insert([
-                'nama_penandatangan'    => '(Isi nama Kepala Sekolah)',
+                'guru_id'               => $kepala->id,
+                'nama_penandatangan'    => $nama,
                 'jabatan'               => 'Kepala Sekolah',
+                'nip'                   => $kepala->nip,
+                'pangkat_golongan'      => 'Pembina Tk. I, IV/b',
                 'tanggal_mulai_berlaku' => now()->toDateString(),
                 'status'                => 'aktif',
                 'created_at'            => now(),

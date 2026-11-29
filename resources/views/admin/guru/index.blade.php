@@ -29,7 +29,7 @@
     <div class="panel">
         @if ($guru->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9636;</div>
+                <div class="empty-state-icon"><x-ikon name="user" :size="30" /></div>
                 <h3>Tidak Ada Data Guru</h3>
                 <p>Tidak ada guru yang cocok dengan filter.</p>
             </div>

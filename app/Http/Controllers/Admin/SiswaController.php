@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -72,22 +73,11 @@ class SiswaController extends Controller
         $row = DB::table('siswa')->where('id', $siswa)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        $osisAktif = DB::table('anggota_osis')
-            ->where('siswa_id', $row->id)
-            ->where('status', 'aktif')
-            ->exists();
+        $pesan = DataBerantai::hapus('siswa', $row->id);
 
-        if ($osisAktif) {
-            return back()->with('error',
-                'Siswa ini masih tercatat sebagai anggota OSIS aktif. Nonaktifkan keanggotaannya dulu, atau ubah status siswa menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
-
-        // Soft delete. Tautan akun dilepas, akun login tidak ikut dihapus.
-        DB::table('siswa')->where('id', $row->id)->update([
-            'deleted_at' => now(),
-            'user_id'    => null,
-            'updated_at' => now(),
-        ]);
 
         return redirect()->route('admin.siswa.index')
             ->with('success', 'Data siswa berhasil dihapus.');

@@ -5,21 +5,29 @@
     <title>{{ $judul }}</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2">
     <style>
-        body { font-family: Arial, sans-serif; font-size: 12px; color: #000; margin: 24px; }
-        .aksi { margin-bottom: 16px; padding: 10px; background: #f3f3f3; border-radius: 6px; }
-        .aksi button { padding: 6px 14px; margin-right: 6px; cursor: pointer; }
-        .kop { text-align: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; line-height: 1.4; }
-        h2 { text-align: center; margin: 8px 0 4px; font-size: 16px; }
-        .filter { text-align: center; margin: 0 0 12px; color: #444; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #444; padding: 4px 6px; text-align: left; vertical-align: top; }
-        th { background: #e9e9e9; }
-        td { white-space: pre-wrap; word-break: break-word; }
-        .foot { margin-top: 12px; color: #444; font-size: 11px; }
-        @page { size: A4 landscape; margin: 12mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #E9EEF6; color: #1E2B40; font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, Arial, sans-serif; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .aksi { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 24px; background: #14305C; color: #fff; box-shadow: 0 6px 20px rgba(12,27,48,.25); }
+        .aksi button { padding: 9px 18px; border: 0; border-radius: 10px; background: #fff; color: #14305C; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .aksi span { font-size: 12px; opacity: .75; }
+        .halaman { max-width: 1040px; margin: 24px auto 50px; padding: 14mm 12mm 12mm; border-radius: 8px; background: #fff; box-shadow: 0 16px 50px rgba(20,35,60,.18); position: relative; overflow: hidden; }
+        .halaman::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 7px; background: linear-gradient(90deg, #14305C, #2F5DAA 60%, #66B5D6); }
+        .kop { padding-bottom: 8px; text-align: center; line-height: 1.5; color: #6B7C93; }
+        .kop strong { display: block; color: #14305C; font-size: 17px; letter-spacing: .5px; text-transform: uppercase; }
+        .kop-garis { height: 4px; margin: 4px 0 14px; border-radius: 4px; background: linear-gradient(90deg, #14305C, #2F5DAA 55%, #66B5D6); }
+        h2 { margin: 6px 0 4px; color: #14305C; font-size: 19px; text-align: center; }
+        .filter { margin: 0 0 14px; color: #6B7C93; text-align: center; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        th { padding: 8px 9px; background: #14305C; color: #fff; font-size: 10px; letter-spacing: .5px; text-align: left; text-transform: uppercase; }
+        th:first-child { border-top-left-radius: 8px; } th:last-child { border-top-right-radius: 8px; }
+        td { padding: 7px 9px; border-bottom: 1px solid #E5ECF7; vertical-align: top; white-space: pre-wrap; word-break: break-word; }
+        tbody tr:nth-child(even) td { background: #F7FAFE; }
+        .foot { margin-top: 14px; padding-top: 8px; border-top: 2px solid #D7E2F3; color: #6B7C93; font-size: 10px; text-align: center; }
+        @page { size: A4 landscape; margin: 10mm; }
         @media print {
+            body { background: #fff; }
             .aksi { display: none; }
-            body { margin: 0; }
+            .halaman { max-width: none; margin: 0; padding: 4mm 0 0; border-radius: 0; box-shadow: none; }
             thead { display: table-header-group; }
             tr { page-break-inside: avoid; }
         }
@@ -32,10 +40,12 @@
         <span>Di jendela cetak, pilih tujuan "Simpan sebagai PDF" untuk mendapatkan file PDF.</span>
     </div>
 
+    <div class="halaman">
     <div class="kop">
-        <strong>{{ $sekolah->nama_sekolah ?? 'Sekolah' }}</strong><br>
+        <strong>{{ $sekolah->nama_sekolah ?? 'Sekolah' }}</strong>
         {{ $sekolah->alamat ?? '' }}
     </div>
+    <div class="kop-garis"></div>
 
     <h2>{{ $judul }}</h2>
     @if ($filter)
@@ -69,6 +79,7 @@
         Dicetak oleh {{ $pencetak }} pada {{ $dicetak }}.
         @if ($catatan) {{ $catatan }} @endif
     </p>
+    </div>
 
     <script>
         window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 400); });

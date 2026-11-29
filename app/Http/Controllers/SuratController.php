@@ -106,6 +106,9 @@ class SuratController extends Controller
             'template_surat_id'         => ['required', 'integer'],
             'penandatangan_surat_id'    => ['required', 'integer'],
             'tanggal_surat'             => ['required', 'date'],
+            'tanggal_panggilan'         => ['nullable', 'date', 'after_or_equal:tanggal_surat'],
+            'jam_panggilan'             => ['nullable', 'regex:/^\d{1,2}[.:]\d{2}$/'],
+            'tempat_panggilan'          => ['nullable', 'string', 'max:120'],
             'riwayat_pelanggaran_ids'   => ['required', 'array', 'min:1'],
             'riwayat_pelanggaran_ids.*' => ['integer'],
         ], [
@@ -120,6 +123,12 @@ class SuratController extends Controller
 
             'tanggal_surat.required' =>
                 'Tanggal surat wajib diisi.',
+
+            'tanggal_panggilan.after_or_equal' =>
+                'Tanggal pemanggilan tidak boleh lebih awal dari tanggal surat.',
+
+            'jam_panggilan.regex' =>
+                'Jam pemanggilan tidak valid. Contoh: 09.00',
 
             'riwayat_pelanggaran_ids.required' =>
                 'Pilih minimal satu pelanggaran untuk dilampirkan.',
@@ -169,6 +178,23 @@ class SuratController extends Controller
             ]);
         }
 
+        // Template yang memuat keterangan pemanggilan mewajibkan kolomnya terisi.
+        $wajib = [
+            '{{hari_panggilan}}'    => ['tanggal_panggilan', 'Tanggal pemanggilan'],
+            '{{tanggal_panggilan}}' => ['tanggal_panggilan', 'Tanggal pemanggilan'],
+            '{{jam_panggilan}}'     => ['jam_panggilan', 'Jam pemanggilan'],
+            '{{tempat_panggilan}}'  => ['tempat_panggilan', 'Tempat pemanggilan'],
+        ];
+        $kurang = [];
+        foreach ($wajib as $penanda => [$kolom, $nama]) {
+            if (str_contains($template->isi_template, $penanda) && empty($data[$kolom])) {
+                $kurang[$kolom] = $nama . ' wajib diisi karena template surat ini memuatnya.';
+            }
+        }
+        if ($kurang) {
+            return back()->withInput()->withErrors($kurang);
+        }
+
         $siswa = DB::table('siswa')
             ->where('id', $data['siswa_id'])
             ->first();
@@ -183,6 +209,11 @@ class SuratController extends Controller
             ->where('status', 'aktif')
             ->first();
 
+        // Wali kelas siswa disalin ke surat (kolom baru dari migrasi 2026_11_29_000001).
+        $wali = \Illuminate\Support\Facades\Schema::hasColumn('surat', 'nama_wali_kelas')
+            ? \App\Support\WaliKelasSurat::untukSiswa($siswa->id)
+            : null;
+
         $tanggal = Carbon::parse($data['tanggal_surat']);
 
         $daftar = $pelanggaran->values()->map(fn ($r, $i) =>
@@ -190,7 +221,16 @@ class SuratController extends Controller
             Carbon::parse($r->waktu_kejadian)->translatedFormat('d F Y') . ')'
         )->implode("\n");
 
+        $panggil = ! empty($data['tanggal_panggilan']) ? Carbon::parse($data['tanggal_panggilan']) : null;
+        $jam     = ! empty($data['jam_panggilan'])
+            ? str_pad(str_replace(':', '.', $data['jam_panggilan']), 5, '0', STR_PAD_LEFT)
+            : '-';
+
         $isi = strtr($template->isi_template, [
+            '{{hari_panggilan}}'     => $panggil ? $panggil->translatedFormat('l') : '-',
+            '{{tanggal_panggilan}}'  => $panggil ? $panggil->translatedFormat('d F Y') : '-',
+            '{{jam_panggilan}}'      => $jam,
+            '{{tempat_panggilan}}'   => $data['tempat_panggilan'] ?? '-',
             '{{nama_siswa}}'         => $siswa->nama_siswa,
             '{{nis}}'                => $siswa->nis ?? '-',
             '{{kelas}}'              => $kelas ?? '-',
@@ -218,6 +258,11 @@ class SuratController extends Controller
                     'nama_penandatangan'     => $ttd->nama_penandatangan,
                     'jabatan_penandatangan'  => $ttd->jabatan,
                     'nip_penandatangan'      => $ttd->nip,
+                ] + ($wali ? [
+                    'nama_wali_kelas'        => $wali['nama'],
+                    'nip_wali_kelas'         => $wali['nip'],
+                    'jabatan_wali_kelas'     => $wali['jabatan'],
+                ] : []) + [
                     'nomor_surat'            => $this->nomorBerikutnya($tanggal),
                     'perihal'                => $template->perihal ?: $template->nama_jenis_surat,
                     'tanggal_surat'          => $tanggal->toDateString(),

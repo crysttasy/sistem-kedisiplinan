@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -73,19 +74,10 @@ class AngkatanController extends Controller
         $row = DB::table('angkatan')->where('id', $angkatan)->first();
         abort_unless($row, 404);
 
-        if (DB::table('kelas')->where('angkatan_id', $row->id)->exists()) {
-            return back()->with('error',
-                'Angkatan ini masih dipakai oleh kelas. Ubah statusnya menjadi nonaktif.');
-        }
+        $pesan = DataBerantai::hapus('angkatan', $row->id);
 
-        try {
-            DB::table('angkatan')->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error',
-                'Angkatan ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
         return redirect()->route('admin.angkatan.index')

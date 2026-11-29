@@ -77,18 +77,36 @@
             @error('status') <div class="form-error">{{ $message }}</div> @enderror
         </div>
 
+        @php
+            $infoRole = [
+                'Admin'                => ['shield',  'Mengelola seluruh data master dan pengaturan sistem.'],
+                'OSIS'                 => ['award',   'Membuat laporan pelanggaran dari lingkungan sekolah.'],
+                'Guru Mata Pelajaran'  => ['user',    'Membuat laporan pelanggaran yang terjadi di kelas.'],
+                'Guru Piket/Kesiswaan' => ['gavel',   'Memantau laporan, poin siswa, tindak lanjut, dan surat.'],
+                'Wali Kelas'           => ['class',   'Memantau siswa, pelanggaran, dan rekap kelasnya.'],
+            ];
+        @endphp
+
         <div class="form-group">
             <label>Role</label>
-            @foreach ($roleList as $r)
-                <label style="display:block;font-weight:normal;">
-                    <input type="checkbox" name="roles[]" value="{{ $r->id }}" data-role="{{ $r->id }}"
-                           @checked(in_array((int) $r->id, $dipilih, true))>
-                    {{ $r->nama_role }}
-                </label>
-            @endforeach
+            <div class="pilih-grid">
+                @foreach ($roleList as $r)
+                    @php($ir = $infoRole[$r->nama_role] ?? ['user', 'Hak akses sesuai peran.'])
+                    <label class="pilih-kartu">
+                        <input type="checkbox" name="roles[]" value="{{ $r->id }}" data-role="{{ $r->id }}"
+                               @checked(in_array((int) $r->id, $dipilih, true))>
+                        <span class="pilih-kartu-isi">
+                            <span class="pilih-kartu-ikon"><x-ikon :name="$ir[0]" :size="20" /></span>
+                            <span class="pilih-kartu-teks"><strong>{{ $r->nama_role }}</strong><small>{{ $ir[1] }}</small></span>
+                            <span class="pilih-kartu-centang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+            <div class="form-hint">Satu akun boleh punya lebih dari satu role.</div>
 
             @if ($edit && count($saranRole))
-                <button type="button" id="terapkan-saran" class="btn-secondary" style="margin-top:8px;">Terapkan saran role dari data</button>
+                <button type="button" id="terapkan-saran" class="btn-secondary btn-ikon" style="margin-top:12px;"><x-ikon name="refresh" :size="16" /> Terapkan saran role dari data</button>
                 <div class="form-hint">Mencentang role yang sesuai dengan penugasan sekarang. Tidak ada role yang dicabut otomatis.</div>
             @endif
 

@@ -17,8 +17,8 @@ class User extends Authenticatable
         'Admin'                => 'dashboard.admin',
         'Guru Piket/Kesiswaan' => 'dashboard.kesiswaan',
         'Wali Kelas'           => 'dashboard.wali-kelas',
-        'Guru Mata Pelajaran'  => 'dashboard.guru-mapel',
-        'OSIS'                 => 'dashboard.osis',
+        'Guru Mata Pelajaran'  => 'laporan.create',
+        'OSIS'                 => 'laporan.create',
     ];
 
     protected $fillable = [

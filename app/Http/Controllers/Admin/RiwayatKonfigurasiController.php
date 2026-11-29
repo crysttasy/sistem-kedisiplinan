@@ -8,17 +8,22 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class RiwayatKonfigurasiController extends Controller
 {
-    /** Hanya aturan kedisiplinan yang tampil di halaman ini. */
+    /** Nama tampilan tiap kelompok data. Kelompok yang belum terdaftar tampil dengan nama otomatis. */
     private const KONFIGURASI = [
-        'kategori_pelanggaran' => 'Kategori Pelanggaran',
-        'jenis_pelanggaran'    => 'Jenis Pelanggaran',
-        'bobot_poin'           => 'Bobot Poin',
-        'konsekuensi'          => 'Konsekuensi',
-        'aturan_konsekuensi'   => 'Aturan Konsekuensi',
-        'periode_poin'         => 'Periode Poin',
+        'users' => 'Akun', 'guru' => 'Data Guru', 'siswa' => 'Data Siswa', 'kelas' => 'Data Kelas',
+        'angkatan' => 'Angkatan', 'tahun_ajaran' => 'Tahun Ajaran', 'penugasan_wali_kelas' => 'Penugasan Wali Kelas',
+        'jadwal_piket_guru' => 'Jadwal Piket Guru', 'anggota_osis' => 'Struktur OSIS', 'periode_osis' => 'Periode OSIS',
+        'jabatan_osis' => 'Jabatan OSIS', 'seksi_bidang_osis' => 'Seksi/Bidang OSIS',
+        'kategori_pelanggaran' => 'Kategori Pelanggaran', 'jenis_pelanggaran' => 'Jenis Pelanggaran & Poin',
+        'bobot_poin' => 'Bobot Poin', 'konsekuensi' => 'Master Konsekuensi', 'aturan_konsekuensi' => 'Aturan Konsekuensi',
+        'periode_poin' => 'Periode Poin', 'identitas_sekolah' => 'Identitas Sekolah', 'jenis_surat' => 'Jenis Surat',
+        'template_surat' => 'Template Surat', 'penandatangan_surat' => 'Penandatangan Surat',
+        'laporan' => 'Laporan Pelanggaran', 'kesiswaan_laporan' => 'Laporan Masuk', 'kesiswaan_poin' => 'Poin Siswa',
+        'kesiswaan_tindaklanjut' => 'Tindak Lanjut', 'kesiswaan_surat' => 'Surat',
     ];
 
     private const JENIS = ['tambah' => 'Tambah', 'ubah' => 'Ubah', 'hapus' => 'Hapus'];
@@ -49,7 +54,7 @@ class RiwayatKonfigurasiController extends Controller
 
         return view('admin.riwayat-konfigurasi.index', [
             'data'        => $data,
-            'konfigurasi' => self::KONFIGURASI,
+            'konfigurasi' => $this->daftarGrup(),
             'jenisList'   => self::JENIS,
         ] + $f);
     }
@@ -71,13 +76,13 @@ class RiwayatKonfigurasiController extends Controller
                 $r->pembuat ?: '-',
                 $r->label,
                 $r->jenis_nama,
-                $rincian !== '' ? $rincian : '-',
+                $rincian !== '' ? $rincian : ($r->keterangan ?: '-'),
             ];
         })->all();
 
         $filter = [];
-        if (isset(self::KONFIGURASI[$f['kode']])) {
-            $filter[] = 'Konfigurasi: ' . self::KONFIGURASI[$f['kode']];
+        if ($f['kode'] !== '') {
+            $filter[] = 'Data: ' . (self::KONFIGURASI[$f['kode']] ?? Str::headline($f['kode']));
         }
         if (isset(self::JENIS[$f['jenis']])) {
             $filter[] = 'Jenis: ' . self::JENIS[$f['jenis']];
@@ -92,7 +97,7 @@ class RiwayatKonfigurasiController extends Controller
         CatatAktivitas::catat('Cetak Riwayat Konfigurasi', $filter ? implode(', ', $filter) : 'Semua riwayat');
 
         return view('admin.cetak-tabel', [
-            'judul'    => 'Riwayat Konfigurasi Aturan Kedisiplinan',
+            'judul'    => 'Riwayat Konfigurasi Sistem',
             'filter'   => implode(' | ', $filter),
             'sekolah'  => DB::table('identitas_sekolah')->orderBy('id')->first(['nama_sekolah', 'alamat']),
             'kolom'    => ['Waktu', 'Pengguna', 'Konfigurasi', 'Jenis', 'Rincian perubahan'],
@@ -114,8 +119,7 @@ class RiwayatKonfigurasiController extends Controller
 
         $q = DB::table('riwayat_konfigurasi as r')
             ->leftJoin('users as u', 'u.id', '=', 'r.user_id')
-            ->whereIn(DB::raw($grup), array_keys(self::KONFIGURASI))
-            ->when(isset(self::KONFIGURASI[$kode]), fn ($w) => $w->whereRaw($grup . ' = ?', [$kode]))
+            ->when($kode !== '', fn ($w) => $w->whereRaw($grup . ' = ?', [$kode]))
             ->when(isset(self::JENIS[$jenis]), fn ($w) => $w->where('r.jenis_perubahan', $jenis))
             ->when($dari, fn ($w) => $w->whereDate('r.waktu_perubahan', '>=', $dari))
             ->when($sampai, fn ($w) => $w->whereDate('r.waktu_perubahan', '<=', $sampai))
@@ -158,17 +162,34 @@ class RiwayatKonfigurasiController extends Controller
     {
         [$grup, $id] = array_pad(explode('.', $kode, 2), 2, null);
 
-        $nama = match ($grup) {
-            'kategori_pelanggaran' => $nilai['nama_kategori'] ?? null,
-            'jenis_pelanggaran'    => $nilai['nama_pelanggaran'] ?? null,
-            'konsekuensi'          => $nilai['nama_konsekuensi'] ?? null,
-            'aturan_konsekuensi'   => $nilai['nama_aturan'] ?? null,
-            'periode_poin'         => $nilai['nama_periode'] ?? null,
-            'bobot_poin'           => $this->namaBobot($nilai),
-            default                => null,
-        };
+        $nama = $grup === 'bobot_poin' ? $this->namaBobot($nilai) : null;
 
-        return (self::KONFIGURASI[$grup] ?? $grup) . ': ' . ($nama ?: '#' . $id);
+        foreach (['nama_kategori', 'nama_pelanggaran', 'nama_konsekuensi', 'nama_aturan', 'nama_periode', 'nama_guru',
+                  'nama_siswa', 'nama_kelas', 'nama_tahun_ajaran', 'nama_template', 'nama_penandatangan', 'nama_sekolah',
+                  'nama_jenis_surat', 'nama_jabatan', 'nama_bidang', 'name', 'username'] as $kolom) {
+            if (! $nama && ! empty($nilai[$kolom])) {
+                $nama = $nilai[$kolom];
+            }
+        }
+
+        $id = $id !== null && $id !== '0' ? $id : null;
+
+        return (self::KONFIGURASI[$grup] ?? Str::headline($grup)) . ($nama ? ': ' . $nama : ($id ? ': #' . $id : ''));
+    }
+
+    private function daftarGrup(): array
+    {
+        $ada = DB::table('riwayat_konfigurasi')
+            ->selectRaw("substring_index(kode_konfigurasi, '.', 1) as grup")
+            ->distinct()->pluck('grup');
+
+        $hasil = [];
+        foreach ($ada as $g) {
+            $hasil[$g] = self::KONFIGURASI[$g] ?? Str::headline($g);
+        }
+        asort($hasil);
+
+        return $hasil;
     }
 
     private function namaBobot(array $n): ?string

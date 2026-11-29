@@ -29,7 +29,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9719;</div>
+                <div class="empty-state-icon"><x-ikon name="calendar" :size="30" /></div>
                 <h3>Tidak Ada Periode OSIS</h3>
                 <p>Belum ada periode yang cocok dengan filter.</p>
             </div>

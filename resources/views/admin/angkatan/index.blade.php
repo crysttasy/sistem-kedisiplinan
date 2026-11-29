@@ -19,7 +19,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9636;</div>
+                <div class="empty-state-icon"><x-ikon name="layers" :size="30" /></div>
                 <h3>Belum Ada Angkatan</h3>
                 <p>Tambahkan angkatan dulu supaya bisa dipilih di Data Kelas.</p>
             </div>

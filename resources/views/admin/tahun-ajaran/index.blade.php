@@ -24,7 +24,7 @@
     <div class="panel">
         @if ($tahun->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9636;</div>
+                <div class="empty-state-icon"><x-ikon name="calendar" :size="30" /></div>
                 <h3>Tidak Ada Tahun Ajaran</h3>
                 <p>Belum ada data yang cocok.</p>
             </div>

@@ -14,12 +14,13 @@ class DashboardKesiswaanController extends Controller
 
         $totalPelanggaran = DB::table('riwayat_pelanggaran')->count();
 
-        $menunggu = LaporanPelanggaran::with(['siswa', 'jenis'])
-            ->where('status', LaporanPelanggaran::MENUNGGU)
-            ->orderBy('waktu_dilaporkan')
+        $totalLaporan = (int) $hitung->sum();
+
+        $terbaru = LaporanPelanggaran::with(['siswa', 'jenis'])
+            ->latest('waktu_dilaporkan')
             ->limit(5)
             ->get();
 
-        return view('dashboards.kesiswaan', compact('hitung', 'totalPelanggaran', 'menunggu'));
+        return view('dashboards.kesiswaan', compact('hitung', 'totalPelanggaran', 'totalLaporan', 'terbaru'));
     }
 }

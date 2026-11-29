@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use App\Support\CatatKonfigurasi;
 use Illuminate\Database\QueryException;
@@ -19,6 +20,10 @@ class TemplateSuratController extends Controller
         '{{nama_sekolah}}'       => 'Nama sekolah',
         '{{tanggal_surat}}'      => 'Tanggal surat',
         '{{daftar_pelanggaran}}' => 'Daftar pelanggaran',
+        '{{hari_panggilan}}'     => 'Hari pemanggilan',
+        '{{tanggal_panggilan}}'  => 'Tanggal pemanggilan',
+        '{{jam_panggilan}}'      => 'Jam pemanggilan',
+        '{{tempat_panggilan}}'   => 'Tempat pemanggilan',
     ];
 
     /** Kolom template yang dicatat ke riwayat konfigurasi. */
@@ -57,9 +62,64 @@ class TemplateSuratController extends Controller
         ]);
     }
 
-    public function create()
+    public function pratinjau(int $template)
     {
-        return view('admin.template-surat.form', $this->formData(null));
+        $row = DB::table('template_surat')->where('id', $template)->first();
+        abort_unless($row, 404);
+
+        return view('admin.template-surat.pratinjau', ['template' => $row] + $this->dataPratinjau());
+    }
+
+    private function dataPratinjau(): array
+    {
+        return [
+            'identitas'         => DB::table('identitas_sekolah')->orderBy('id')->first(),
+            'penandatanganList' => DB::table('penandatangan_surat')->where('status', 'aktif')->orderBy('id')->get(),
+        ];
+    }
+
+    public function create(Request $request)
+    {
+        $data = $this->formData(null);
+
+        // "Versi baru": salin template yang ada, versinya otomatis naik.
+        $dari = $request->query('dari')
+            ? DB::table('template_surat')->where('id', (int) $request->query('dari'))->first()
+            : null;
+
+        if ($dari) {
+            $data['prefill'] = (object) [
+                'jenis_surat_id'          => $dari->jenis_surat_id,
+                'nama_template'           => $dari->nama_template,
+                'perihal'                 => $dari->perihal,
+                'isi_template'            => $dari->isi_template,
+                'versi'                   => $this->versiBerikut((int) $dari->jenis_surat_id),
+                'tanggal_mulai_berlaku'   => today()->toDateString(),
+                'tanggal_selesai_berlaku' => null,
+                'status'                  => 'aktif',
+            ];
+        }
+
+        return view('admin.template-surat.form', $data);
+    }
+
+    /** Versi berikutnya untuk satu jenis surat: nomor utama tertinggi + 1 (contoh 1.0 menjadi 2.0). */
+    private function versiBerikut(int $jenisId): string
+    {
+        $daftar = DB::table('template_surat')->where('jenis_surat_id', $jenisId)->pluck('versi');
+
+        if ($daftar->isEmpty()) {
+            return '1.0';
+        }
+
+        $maks = 0;
+        foreach ($daftar as $v) {
+            if (preg_match('/^\s*(\d+)/', (string) $v, $m)) {
+                $maks = max($maks, (int) $m[1]);
+            }
+        }
+
+        return ($maks > 0 ? $maks + 1 : $daftar->count() + 1) . '.0';
     }
 
     public function store(Request $request)
@@ -93,7 +153,7 @@ class TemplateSuratController extends Controller
         $row = DB::table('template_surat')->where('id', $template)->first();
         abort_unless($row, 404);
 
-        $data    = $this->validasi($request);
+        $data    = $this->validasi($request, (int) $row->id);
         $sebelum = array_intersect_key((array) $row, array_flip(self::KOLOM));
 
         DB::transaction(function () use ($row, $data, $sebelum) {
@@ -111,26 +171,15 @@ class TemplateSuratController extends Controller
         $row = DB::table('template_surat')->where('id', $template)->first();
         abort_unless($row, 404);
 
-        $pesanDipakai = 'Template ini sudah dipakai surat sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.';
-
-        if (DB::table('surat')->where('template_surat_id', $row->id)->exists()) {
-            return back()->with('error', $pesanDipakai);
-        }
-
         $sebelum = array_intersect_key((array) $row, array_flip(self::KOLOM));
 
-        try {
-            DB::transaction(function () use ($row, $sebelum) {
-                DB::table('template_surat')->where('id', $row->id)->delete();
+        $pesan = DataBerantai::hapus('template_surat', $row->id);
 
-                CatatKonfigurasi::catat('template_surat.' . $row->id, 'hapus', $sebelum, null);
-            });
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error', $pesanDipakai);
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
+
+        CatatKonfigurasi::catat('template_surat.' . $row->id, 'hapus', $sebelum, null);
 
         return redirect()->route('admin.template-surat.index')
             ->with('success', 'Template surat berhasil dihapus.');
@@ -149,7 +198,11 @@ class TemplateSuratController extends Controller
             'jenisList'   => $jenisList,
             'penanda'     => self::PENANDA,
             'jumlahSurat' => $row ? DB::table('surat')->where('template_surat_id', $row->id)->count() : 0,
-        ];
+            'versiBerikut' => $jenisList->mapWithKeys(fn ($j) => [$j->id => $this->versiBerikut((int) $j->id)]),
+            'versiAda'     => $jenisList->mapWithKeys(fn ($j) => [$j->id => DB::table('template_surat')
+                ->where('jenis_surat_id', $j->id)->orderBy('versi')->pluck('versi')->implode(', ')]),
+            'namaJenis'    => $jenisList->mapWithKeys(fn ($j) => [$j->id => $j->nama_jenis_surat]),
+        ] + $this->dataPratinjau();
     }
 
     /** @return string[] penanda {{...}} yang tidak dikenali kode penerbitan surat */
@@ -160,13 +213,13 @@ class TemplateSuratController extends Controller
         return array_values(array_unique(array_diff($m[0], array_keys(self::PENANDA))));
     }
 
-    private function validasi(Request $request): array
+    private function validasi(Request $request, ?int $id = null): array
     {
         $v = $request->validate([
             'jenis_surat_id'          => ['required', 'integer', 'exists:jenis_surat,id'],
             'nama_template'           => ['required', 'string', 'max:150'],
             'versi'                   => ['required', 'string', 'max:20'],
-            'perihal'                 => ['nullable', 'string', 'max:200'],
+            'perihal'                 => ['required', 'string', 'max:200'],
             'isi_template'            => ['required', 'string', 'max:20000'],
             'tanggal_mulai_berlaku'   => ['required', 'date'],
             'tanggal_selesai_berlaku' => ['nullable', 'date', 'after_or_equal:tanggal_mulai_berlaku'],
@@ -175,6 +228,7 @@ class TemplateSuratController extends Controller
             'jenis_surat_id.required'                 => 'Pilih jenis surat.',
             'nama_template.required'                  => 'Nama template wajib diisi.',
             'versi.required'                          => 'Versi wajib diisi.',
+            'perihal.required'                        => 'Perihal surat wajib diisi karena tercetak di surat.',
             'isi_template.required'                   => 'Isi template wajib diisi.',
             'tanggal_mulai_berlaku.required'          => 'Tanggal mulai berlaku wajib diisi.',
             'tanggal_selesai_berlaku.after_or_equal'  => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
@@ -186,6 +240,19 @@ class TemplateSuratController extends Controller
             back()->withInput()->withErrors(['isi_template' =>
                 'Penanda tidak dikenal: ' . implode(', ', $salah)
                 . '. Periksa ejaannya, atau klik penanda dari daftar di bawah kolom isi.'])
+                ->throwResponse();
+        }
+
+        $sama = DB::table('template_surat')
+            ->where('jenis_surat_id', (int) $v['jenis_surat_id'])
+            ->where('versi', $v['versi'])
+            ->when($id, fn ($q) => $q->where('id', '!=', $id))
+            ->exists();
+
+        if ($sama) {
+            back()->withInput()->withErrors(['versi' =>
+                'Versi ' . $v['versi'] . ' sudah dipakai template lain untuk jenis surat ini. Gunakan versi '
+                . $this->versiBerikut((int) $v['jenis_surat_id']) . ' atau yang lebih baru.'])
                 ->throwResponse();
         }
 

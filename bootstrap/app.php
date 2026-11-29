@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => CheckRole::class,
         ]);
+        // Mencatat log aktivitas (semua role) dan riwayat konfigurasi.
+        $middleware->web(append: [\App\Http\Middleware\CatatAktivitasSistem::class]);
         $middleware->redirectUsersTo('/dashboard');
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -20,7 +20,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9678;</div>
+                <div class="empty-state-icon"><x-ikon name="chart" :size="20" /></div>
                 <h3>Belum Ada Poin</h3>
                 <p>Poin muncul di sini setelah ada laporan yang disetujui pada periode ini.</p>
             </div>

@@ -43,12 +43,32 @@
 
         <div class="form-group">
             <label>Guru piket</label>
-            @foreach ($guruList as $g)
-                <label style="display:block;font-weight:normal;">
-                    <input type="checkbox" name="guru_ids[]" value="{{ $g->id }}" @checked(in_array((int) $g->id, $guruDipilih, true))>
-                    {{ \App\Support\FormatNama::guru($g) }}
-                </label>
-            @endforeach
+
+            @if (count($guruList) === 0)
+                <div class="pilih-kosong">
+                    <x-ikon name="info" :size="22" />
+                    <div>
+                        <strong>Belum ada data guru</strong>
+                        Jadwal piket butuh minimal satu guru. Tambahkan dulu di menu
+                        <a href="{{ route('admin.guru.create') }}">Data Guru</a>, lalu kembali ke halaman ini.
+                    </div>
+                </div>
+            @else
+                <div class="pilih-grid">
+                    @foreach ($guruList as $g)
+                        <label class="pilih-kartu">
+                            <input type="checkbox" name="guru_ids[]" value="{{ $g->id }}" @checked(in_array((int) $g->id, $guruDipilih, true))>
+                            <span class="pilih-kartu-isi">
+                                <span class="pilih-kartu-ikon"><x-ikon name="user" :size="20" /></span>
+                                <span class="pilih-kartu-teks"><strong>{{ \App\Support\FormatNama::guru($g) }}</strong></span>
+                                <span class="pilih-kartu-centang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span>
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+                <div class="form-hint">Boleh pilih lebih dari satu guru.</div>
+            @endif
+
             @error('guru_ids') <div class="form-error">{{ $message }}</div> @enderror
             @error('guru_ids.*') <div class="form-error">{{ $message }}</div> @enderror
         </div>

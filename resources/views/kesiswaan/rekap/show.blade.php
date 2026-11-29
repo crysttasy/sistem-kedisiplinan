@@ -525,7 +525,7 @@
         </p>
 
         <div class="rekap-detail-period">
-            &#128197; Periode: {{ $periode->nama_periode }}
+            <x-ikon name="calendar" :size="20" /> Periode: {{ $periode->nama_periode }}
         </div>
     </div>
 
@@ -549,7 +549,7 @@
     <div class="rekap-detail-stats">
 
         <div class="rekap-detail-stat">
-            <div class="rekap-detail-stat-icon blue">&#128101;</div>
+            <div class="rekap-detail-stat-icon blue"><x-ikon name="users" :size="20" /></div>
             <div class="rekap-detail-stat-info">
                 <span>Total Siswa</span>
                 <strong>{{ number_format($totalSiswa, 0, ',', '.') }}</strong>
@@ -557,7 +557,7 @@
         </div>
 
         <div class="rekap-detail-stat">
-            <div class="rekap-detail-stat-icon green">&#128100;</div>
+            <div class="rekap-detail-stat-icon green"><x-ikon name="user" :size="20" /></div>
             <div class="rekap-detail-stat-info">
                 <span>Siswa Melanggar</span>
                 <strong>{{ number_format($siswaMelanggar, 0, ',', '.') }}</strong>
@@ -565,7 +565,7 @@
         </div>
 
         <div class="rekap-detail-stat">
-            <div class="rekap-detail-stat-icon orange">&#9888;</div>
+            <div class="rekap-detail-stat-icon orange"><x-ikon name="warning" :size="20" /></div>
             <div class="rekap-detail-stat-info">
                 <span>Total Pelanggaran</span>
                 <strong>{{ number_format($totalPelanggaran, 0, ',', '.') }}</strong>
@@ -573,7 +573,7 @@
         </div>
 
         <div class="rekap-detail-stat">
-            <div class="rekap-detail-stat-icon purple">&#9733;</div>
+            <div class="rekap-detail-stat-icon purple"><x-ikon name="star" :size="20" /></div>
             <div class="rekap-detail-stat-info">
                 <span>Total Poin</span>
                 <strong>{{ number_format($totalPoin, 0, ',', '.') }}</strong>
@@ -587,7 +587,7 @@
 
         <div class="rekap-detail-panel-header">
             <div class="rekap-detail-panel-title">
-                <div class="rekap-detail-panel-icon">&#128203;</div>
+                <div class="rekap-detail-panel-icon"><x-ikon name="list" :size="20" /></div>
                 <div>
                     <h3>Daftar Kedisiplinan Siswa</h3>
                     <p>Rincian pelanggaran dan tindak lanjut setiap siswa.</p>
@@ -602,7 +602,7 @@
         @if ($siswa->isEmpty())
 
             <div class="rekap-detail-empty">
-                <div class="rekap-detail-empty-icon">&#128203;</div>
+                <div class="rekap-detail-empty-icon"><x-ikon name="list" :size="20" /></div>
                 <h3>Belum Ada Data Siswa</h3>
                 <p>Belum ada siswa aktif yang terdaftar di kelas ini.</p>
             </div>

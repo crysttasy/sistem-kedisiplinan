@@ -35,7 +35,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9639;</div>
+                <div class="empty-state-icon"><x-ikon name="file" :size="30" /></div>
                 <h3>Belum Ada Template</h3>
                 <p>Tidak ada template yang cocok dengan filter.</p>
             </div>
@@ -59,12 +59,14 @@
                                 <td>{{ $t->jumlah_surat }} surat</td>
                                 <td><span class="badge {{ $t->status === 'aktif' ? 'badge-disetujui' : 'badge-dibatalkan' }}">{{ ucfirst($t->status) }}</span></td>
                                 <td style="white-space:nowrap;">
-                                    <a href="{{ route('admin.template-surat.edit', $t->id) }}">Ubah</a>
+                                    <a href="{{ route('admin.template-surat.pratinjau', $t->id) }}" class="link-ikon"><x-ikon name="eye" :size="16" /> Pratinjau</a>
+                                    <a href="{{ route('admin.template-surat.create', ['dari' => $t->id]) }}" class="link-ikon" style="margin-left:12px;"><x-ikon name="plus" :size="16" /> Versi baru</a>
+                                    <a href="{{ route('admin.template-surat.edit', $t->id) }}" class="link-ikon" style="margin-left:12px;"><x-ikon name="edit" :size="16" /> Ubah</a>
                                     <form method="POST" action="{{ route('admin.template-surat.destroy', $t->id) }}" style="display:inline;"
                                           onsubmit="return confirm('Hapus template {{ e($t->nama_template) }}?');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" style="background:none;border:0;padding:0;margin-left:10px;color:#c0392b;cursor:pointer;font:inherit;">Hapus</button>
+                                        <button type="submit" class="link-ikon link-bahaya"><x-ikon name="trash" :size="16" /> Hapus</button>
                                     </form>
                                 </td>
                             </tr>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -102,14 +103,10 @@ class AnggotaOsisController extends Controller
         $row = DB::table('anggota_osis')->where('id', $anggota)->first();
         abort_unless($row, 404);
 
-        try {
-            DB::table('anggota_osis')->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error',
-                'Data ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        $pesan = DataBerantai::hapus('anggota_osis', $row->id);
+
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
         return redirect()->route('admin.anggota-osis.index')

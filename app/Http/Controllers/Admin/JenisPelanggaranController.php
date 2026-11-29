@@ -3,11 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
+/**
+ * Jenis pelanggaran dan bobot poinnya dikelola dalam satu halaman.
+ * Tabel bobot_poin tetap menyimpan riwayat nilai (berversi) supaya poin lama tidak berubah.
+ */
 class JenisPelanggaranController extends Controller
 {
     private const TINGKAT = ['Ringan', 'Sedang', 'Berat'];
@@ -17,6 +23,7 @@ class JenisPelanggaranController extends Controller
         $cari       = trim((string) $request->query('cari'));
         $kategoriId = (int) $request->query('kategori');
         $status     = $request->query('status');
+        $hari       = today()->toDateString();
 
         $data = DB::table('jenis_pelanggaran as j')
             ->join('kategori_pelanggaran as k', 'k.id', '=', 'j.kategori_pelanggaran_id')
@@ -29,6 +36,17 @@ class JenisPelanggaranController extends Controller
             ->orderBy('k.nama_kategori')
             ->orderBy('j.kode_pelanggaran')
             ->select(['j.*', 'k.nama_kategori'])
+            ->selectSub(function ($q) use ($hari) {
+                $q->from('bobot_poin as b')
+                    ->select('b.nilai_poin')
+                    ->whereColumn('b.jenis_pelanggaran_id', 'j.id')
+                    ->whereDate('b.tanggal_mulai_berlaku', '<=', $hari)
+                    ->where(fn ($w) => $w->whereNull('b.tanggal_selesai_berlaku')
+                        ->orWhereDate('b.tanggal_selesai_berlaku', '>=', $hari))
+                    ->orderByDesc('b.tanggal_mulai_berlaku')
+                    ->orderByDesc('b.id')
+                    ->limit(1);
+            }, 'nilai_poin')
             ->paginate(15)
             ->withQueryString();
 
@@ -48,12 +66,29 @@ class JenisPelanggaranController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->validasi($request);
+        $data  = $this->validasi($request);
+        $bobot = $this->validasiBobot($request);
 
-        DB::table('jenis_pelanggaran')->insert($data + ['created_at' => now(), 'updated_at' => now()]);
+        DB::transaction(function () use ($data, $bobot) {
+            $jenisId = DB::table('jenis_pelanggaran')->insertGetId($data + [
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('bobot_poin')->insert([
+                'jenis_pelanggaran_id'    => $jenisId,
+                'nilai_poin'              => $bobot['nilai_poin'],
+                'tanggal_mulai_berlaku'   => $bobot['berlaku_mulai'],
+                'tanggal_selesai_berlaku' => null,
+                'keterangan'              => $bobot['keterangan_bobot'],
+                'dibuat_oleh'             => Auth::id(),
+                'created_at'              => now(),
+                'updated_at'              => now(),
+            ]);
+        });
 
         return redirect()->route('admin.jenis-pelanggaran.index')
-            ->with('success', 'Jenis pelanggaran berhasil ditambahkan.');
+            ->with('success', 'Jenis pelanggaran dan bobot poinnya berhasil ditambahkan.');
     }
 
     public function edit(int $jenis)
@@ -69,9 +104,56 @@ class JenisPelanggaranController extends Controller
         $row = DB::table('jenis_pelanggaran')->where('id', $jenis)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        $data = $this->validasi($request, $row->id);
+        $data  = $this->validasi($request, $row->id);
+        $bobot = $this->validasiBobot($request);
 
-        DB::table('jenis_pelanggaran')->where('id', $row->id)->update($data + ['updated_at' => now()]);
+        $terakhir = $this->bobotTerakhir($row->id);
+
+        // Bobot baru berlaku mulai tanggal tertentu. Tidak boleh lebih awal dari bobot terakhir.
+        if ($terakhir && $bobot['nilai_poin'] !== (int) $terakhir->nilai_poin
+            && $bobot['berlaku_mulai'] < $terakhir->tanggal_mulai_berlaku) {
+            return back()->withInput()->withErrors([
+                'berlaku_mulai' => 'Tanggal berlaku harus sama dengan atau setelah bobot terakhir ('
+                    . Carbon::parse($terakhir->tanggal_mulai_berlaku)->format('d/m/Y') . ').',
+            ]);
+        }
+
+        DB::transaction(function () use ($row, $data, $bobot, $terakhir) {
+            DB::table('jenis_pelanggaran')->where('id', $row->id)->update($data + ['updated_at' => now()]);
+
+            if (! $terakhir) {
+                // Data lama yang belum punya bobot sama sekali.
+                $this->sisipBobot($row->id, $bobot);
+
+                return;
+            }
+
+            if ($bobot['nilai_poin'] === (int) $terakhir->nilai_poin) {
+                return; // nilai poin tidak berubah
+            }
+
+            if ($bobot['berlaku_mulai'] === $terakhir->tanggal_mulai_berlaku) {
+                // Koreksi nilai pada tanggal mulai yang sama: ubah langsung, tidak perlu versi baru.
+                DB::table('bobot_poin')->where('id', $terakhir->id)->update([
+                    'nilai_poin' => $bobot['nilai_poin'],
+                    'keterangan' => $bobot['keterangan_bobot'] ?? $terakhir->keterangan,
+                    'updated_at' => now(),
+                ]);
+
+                return;
+            }
+
+            // Versi baru: tutup bobot lama sehari sebelum tanggal mulai bobot baru.
+            $tutup = Carbon::parse($bobot['berlaku_mulai'])->subDay()->toDateString();
+
+            DB::table('bobot_poin')
+                ->where('jenis_pelanggaran_id', $row->id)
+                ->where(fn ($q) => $q->whereNull('tanggal_selesai_berlaku')
+                    ->orWhere('tanggal_selesai_berlaku', '>=', $bobot['berlaku_mulai']))
+                ->update(['tanggal_selesai_berlaku' => $tutup, 'updated_at' => now()]);
+
+            $this->sisipBobot($row->id, $bobot);
+        });
 
         return redirect()->route('admin.jenis-pelanggaran.index')
             ->with('success', 'Jenis pelanggaran berhasil diperbarui.');
@@ -82,7 +164,7 @@ class JenisPelanggaranController extends Controller
         $row = DB::table('jenis_pelanggaran')->where('id', $jenis)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        $dipakai = DB::table('bobot_poin')->where('jenis_pelanggaran_id', $row->id)->exists();
+        $dipakai = false;
 
         foreach (['laporan_pelanggaran', 'riwayat_pelanggaran'] as $tabel) {
             if (! $dipakai
@@ -95,7 +177,7 @@ class JenisPelanggaranController extends Controller
 
         if ($dipakai) {
             return back()->with('error',
-                'Jenis pelanggaran ini sudah punya bobot poin atau dipakai laporan sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+                'Jenis pelanggaran ini sudah dipakai laporan sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
         }
 
         DB::table('jenis_pelanggaran')->where('id', $row->id)->update([
@@ -105,6 +187,29 @@ class JenisPelanggaranController extends Controller
 
         return redirect()->route('admin.jenis-pelanggaran.index')
             ->with('success', 'Jenis pelanggaran berhasil dihapus.');
+    }
+
+    private function bobotTerakhir(int $jenisId): ?object
+    {
+        return DB::table('bobot_poin')
+            ->where('jenis_pelanggaran_id', $jenisId)
+            ->orderByDesc('tanggal_mulai_berlaku')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    private function sisipBobot(int $jenisId, array $bobot): void
+    {
+        DB::table('bobot_poin')->insert([
+            'jenis_pelanggaran_id'    => $jenisId,
+            'nilai_poin'              => $bobot['nilai_poin'],
+            'tanggal_mulai_berlaku'   => $bobot['berlaku_mulai'],
+            'tanggal_selesai_berlaku' => null,
+            'keterangan'              => $bobot['keterangan_bobot'],
+            'dibuat_oleh'             => Auth::id(),
+            'created_at'              => now(),
+            'updated_at'              => now(),
+        ]);
     }
 
     private function formData(?object $row): array
@@ -123,11 +228,22 @@ class JenisPelanggaranController extends Controller
             }
         }
 
+        $riwayatBobot = $row
+            ? DB::table('bobot_poin as b')
+                ->leftJoin('users as u', 'u.id', '=', 'b.dibuat_oleh')
+                ->where('b.jenis_pelanggaran_id', $row->id)
+                ->orderByDesc('b.tanggal_mulai_berlaku')
+                ->orderByDesc('b.id')
+                ->get(['b.*', 'u.name as pembuat'])
+            : collect();
+
         return [
             'jenis'        => $row,
             'kategoriList' => $kategoriList,
             'tingkatList'  => self::TINGKAT,
             'saranKode'    => $saranKode,
+            'riwayatBobot' => $riwayatBobot,
+            'bobotTerakhir' => $row ? $this->bobotTerakhir($row->id) : null,
         ];
     }
 
@@ -179,5 +295,25 @@ class JenisPelanggaranController extends Controller
         $data['deskripsi'] = $data['deskripsi'] ?? null;
 
         return $data;
+    }
+
+    /** @return array{nilai_poin: int, berlaku_mulai: string, keterangan_bobot: ?string} */
+    private function validasiBobot(Request $request): array
+    {
+        $v = $request->validate([
+            'nilai_poin'       => ['required', 'integer', 'min:1', 'max:100000'],
+            'berlaku_mulai'    => ['nullable', 'date'],
+            'keterangan_bobot' => ['nullable', 'string', 'max:500'],
+        ], [
+            'nilai_poin.required' => 'Bobot poin wajib diisi.',
+            'nilai_poin.integer'  => 'Bobot poin harus berupa angka bulat.',
+            'nilai_poin.min'      => 'Bobot poin minimal 1.',
+        ]);
+
+        return [
+            'nilai_poin'       => (int) $v['nilai_poin'],
+            'berlaku_mulai'    => Carbon::parse($v['berlaku_mulai'] ?? today())->toDateString(),
+            'keterangan_bobot' => $v['keterangan_bobot'] ?? null,
+        ];
     }
 }

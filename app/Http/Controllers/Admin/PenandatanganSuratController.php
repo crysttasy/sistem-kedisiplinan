@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use App\Support\CatatAktivitas;
 use App\Support\CatatKonfigurasi;
@@ -113,27 +114,15 @@ class PenandatanganSuratController extends Controller
         $row = DB::table('penandatangan_surat')->where('id', $penandatangan)->first();
         abort_unless($row, 404);
 
-        if (DB::table('surat')->where('penandatangan_surat_id', $row->id)->exists()) {
-            return back()->with('error',
-                'Penandatangan ini sudah dipakai surat sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
-        }
-
         $sebelum = array_intersect_key((array) $row, array_flip(self::KOLOM));
 
-        try {
-            DB::transaction(function () use ($row, $sebelum) {
-                DB::table('penandatangan_surat')->where('id', $row->id)->delete();
+        $pesan = DataBerantai::hapus('penandatangan_surat', $row->id);
 
-                CatatKonfigurasi::catat('penandatangan_surat.' . $row->id, 'hapus', $sebelum, null);
-            });
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-
-            return back()->with('error',
-                'Penandatangan ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
+
+        CatatKonfigurasi::catat('penandatangan_surat.' . $row->id, 'hapus', $sebelum, null);
 
         return redirect()->route('admin.penandatangan-surat.index')
             ->with('success', 'Penandatangan surat berhasil dihapus.');
@@ -191,6 +180,8 @@ class PenandatanganSuratController extends Controller
             'penandatangan' => $row,
             'orang'         => $this->orang($row),
             'kepala'        => $this->kepalaSekolah(),
+            'kepalaBeda'    => $row && ($o = $this->orang($row)) && ($k = $this->kepalaSekolah())
+                && $o->id && (int) $o->id !== (int) $k->id,
             'guruList'      => $guruList,
             'jabatan'       => self::JABATAN,
             'jumlahSurat'   => $row ? DB::table('surat')->where('penandatangan_surat_id', $row->id)->count() : 0,
@@ -221,14 +212,45 @@ class PenandatanganSuratController extends Controller
         return $id ? $this->guru((int) $id) : null;
     }
 
-    /** Orang yang tercetak: guru yang sudah tersimpan di data ini, atau Kepala Sekolah saat ini. */
+    /**
+     * Orang yang tercetak di tanda tangan:
+     *  - data yang sudah tersimpan: guru yang tertaut, atau (data lama tanpa tautan) guru dengan NIP yang sama,
+     *    atau nama dan NIP yang tersimpan apa adanya;
+     *  - data baru: Kepala Sekolah saat ini dari Data Guru.
+     * Properti "tertaut" menandakan orang ini benar-benar ada di Data Guru.
+     */
     private function orang(?object $row): ?object
     {
-        if ($row && $row->guru_id && ($g = $this->guru((int) $row->guru_id))) {
-            return $g;
+        if ($row) {
+            if ($row->guru_id && ($g = $this->guru((int) $row->guru_id))) {
+                $g->tertaut = true;
+
+                return $g;
+            }
+
+            if ($row->nip && ($id = DB::table('guru')->whereNull('deleted_at')->where('nip', $row->nip)->value('id'))
+                && ($g = $this->guru((int) $id))) {
+                $g->tertaut = true;
+
+                return $g;
+            }
+
+            return (object) [
+                'id'           => null,
+                'nip'          => $row->nip,
+                'nama_guru'    => $row->nama_penandatangan,
+                'nama_lengkap' => $row->nama_penandatangan,
+                'tertaut'      => false,
+            ];
         }
 
-        return $this->kepalaSekolah();
+        $kepala = $this->kepalaSekolah();
+
+        if ($kepala) {
+            $kepala->tertaut = true;
+        }
+
+        return $kepala;
     }
 
     private function namaLengkap(object $g): string
@@ -317,7 +339,7 @@ class PenandatanganSuratController extends Controller
         $nip     = $guru->nip ? trim((string) $guru->nip) : '';
 
         return [
-            'guru_id'                 => (int) $guru->id,
+            'guru_id'                 => $guru->id ? (int) $guru->id : null,
             'nama_penandatangan'      => $guru->nama_lengkap,
             'jabatan'                 => self::JABATAN,
             'nip'                     => $nip !== '' ? $nip : null,

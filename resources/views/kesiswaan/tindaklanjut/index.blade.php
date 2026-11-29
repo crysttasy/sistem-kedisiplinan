@@ -25,7 +25,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#10003;</div>
+                <div class="empty-state-icon"><x-ikon name="check" :size="30" /></div>
                 <h3>Tidak Ada Tindak Lanjut</h3>
                 <p>Tindak lanjut muncul di sini setelah konsekuensi ditetapkan di halaman Poin Siswa.</p>
             </div>

@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
 
 class CatatKonfigurasi
 {
+    /** true bila controller sudah mencatat riwayat konfigurasi pada request ini. */
+    public static bool $manual = false;
+
     /**
      * Catat satu perubahan konfigurasi ke riwayat_konfigurasi.
      *
@@ -17,6 +20,8 @@ class CatatKonfigurasi
      */
     public static function catat(string $kode, string $jenis, ?array $sebelum, ?array $sesudah, ?string $keterangan = null): void
     {
+        self::$manual = true;
+
         $sebelum = $sebelum === null ? null : self::normal($sebelum);
         $sesudah = $sesudah === null ? null : self::normal($sesudah);
 

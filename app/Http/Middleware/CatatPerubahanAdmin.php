@@ -35,7 +35,6 @@ class CatatPerubahanAdmin
         'jenis-pelanggaran'    => 'Jenis Pelanggaran',
         'konsekuensi'          => 'Konsekuensi',
         'periode-poin'         => 'Periode Poin',
-        'bobot-poin'           => 'Bobot Poin',
         'aturan-konsekuensi'   => 'Aturan Konsekuensi',
         'angkatan'             => 'Angkatan',
         'identitas-sekolah'    => 'Identitas Sekolah',
@@ -50,7 +49,6 @@ class CatatPerubahanAdmin
         'jenis-pelanggaran'    => ['jenis_pelanggaran', 'jenis'],
         'konsekuensi'          => ['konsekuensi', 'konsekuensi'],
         'periode-poin'         => ['periode_poin', 'periode'],
-        'bobot-poin'           => ['bobot_poin', 'bobot'],
         'aturan-konsekuensi'   => ['aturan_konsekuensi', 'aturan'],
     ];
 
@@ -176,6 +174,15 @@ class CatatPerubahanAdmin
 
         $data = (array) $row;
         unset($data['id'], $data['created_at'], $data['updated_at'], $data['deleted_at']);
+
+        if ($tabel === 'jenis_pelanggaran') {
+            // Bobot poin kini diatur dari form jenis pelanggaran, jadi ikut dicatat di riwayat.
+            $data['nilai_poin'] = DB::table('bobot_poin')
+                ->where('jenis_pelanggaran_id', $id)
+                ->orderByDesc('tanggal_mulai_berlaku')
+                ->orderByDesc('id')
+                ->value('nilai_poin');
+        }
 
         if ($tabel === 'aturan_konsekuensi') {
             $data['daftar_konsekuensi'] = DB::table('aturan_konsekuensi_detail as d')

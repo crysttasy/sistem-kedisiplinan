@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use App\Support\FormatNama;
 use Carbon\Carbon;
@@ -124,14 +125,10 @@ class JadwalPiketGuruController extends Controller
         $row = DB::table('jadwal_piket_guru')->where('id', $jadwal)->first();
         abort_unless($row, 404);
 
-        try {
-            DB::table('jadwal_piket_guru')->where('id', $row->id)->delete();   // detail ikut terhapus (cascade)
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error',
-                'Jadwal ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        $pesan = DataBerantai::hapus('jadwal_piket_guru', $row->id);
+
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
         return redirect()->route('admin.piket-guru.index')

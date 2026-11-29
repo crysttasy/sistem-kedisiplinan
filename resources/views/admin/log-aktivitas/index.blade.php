@@ -19,10 +19,10 @@
                 <option value="{{ $u->id }}" @selected($userId === (int) $u->id)>{{ $u->name }} ({{ $u->username }})</option>
             @endforeach
         </select>
-        <select name="aktivitas" class="form-control">
+        <select name="jenis" class="form-control">
             <option value="">Semua aktivitas</option>
-            @foreach ($aktivitasList as $a)
-                <option value="{{ $a }}" @selected($aktivitas === $a)>{{ $a }}</option>
+            @foreach ($jenisList as $kunci => $j)
+                <option value="{{ $kunci }}" @selected($aktivitas === $kunci)>{{ $j[0] }}</option>
             @endforeach
         </select>
         <input type="date" name="dari" value="{{ $dari }}" class="form-control" title="Dari tanggal">
@@ -33,7 +33,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9776;</div>
+                <div class="empty-state-icon"><x-ikon name="list" :size="30" /></div>
                 <h3>Belum Ada Aktivitas</h3>
                 <p>Aktivitas yang terjadi setelah fitur ini aktif akan tercatat di sini.</p>
             </div>

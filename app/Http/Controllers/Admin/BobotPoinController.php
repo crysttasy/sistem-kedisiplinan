@@ -2,134 +2,122 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
-use Carbon\Carbon;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
-class BobotPoinController extends Controller
+class GuruController extends Controller
 {
     public function index(Request $request)
     {
-        $cari    = trim((string) $request->query('cari'));
-        $jenisId = (int) $request->query('jenis');
+        $cari   = trim((string) $request->query('cari'));
+        $status = $request->query('status');
 
-        $data = DB::table('bobot_poin as b')
-            ->join('jenis_pelanggaran as j', 'j.id', '=', 'b.jenis_pelanggaran_id')
-            ->leftJoin('users as u', 'u.id', '=', 'b.dibuat_oleh')
+        $guru = DB::table('guru as g')
+            ->leftJoin('users as u', 'u.id', '=', 'g.user_id')
+            ->whereNull('g.deleted_at')
             ->when($cari, fn ($q) => $q->where(fn ($w) => $w
-                ->where('j.nama_pelanggaran', 'like', "%{$cari}%")
-                ->orWhere('j.kode_pelanggaran', 'like', "%{$cari}%")))
-            ->when($jenisId, fn ($q) => $q->where('b.jenis_pelanggaran_id', $jenisId))
-            ->orderBy('j.kode_pelanggaran')
-            ->orderByDesc('b.tanggal_mulai_berlaku')
-            ->select(['b.*', 'j.kode_pelanggaran', 'j.nama_pelanggaran', 'u.name as pembuat'])
+                ->where('g.nama_guru', 'like', "%{$cari}%")
+                ->orWhere('g.nip', 'like', "%{$cari}%")
+                ->orWhere('g.email', 'like', "%{$cari}%")))
+            ->when(in_array($status, ['aktif', 'nonaktif'], true), fn ($q) => $q->where('g.status', $status))
+            ->orderBy('g.nama_guru')
+            ->select(['g.*', 'u.username'])
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.bobot-poin.index', [
-            'data'      => $data,
-            'jenisList' => DB::table('jenis_pelanggaran')->whereNull('deleted_at')
-                ->orderBy('kode_pelanggaran')->get(['id', 'kode_pelanggaran', 'nama_pelanggaran']),
-            'cari'      => $cari,
-            'jenisId'   => $jenisId,
-            'hariIni'   => today()->toDateString(),
-        ]);
+        return view('admin.guru.index', compact('guru', 'cari', 'status'));
     }
 
-    public function create(Request $request)
+    public function create()
     {
-        return view('admin.bobot-poin.form', [
-            'jenisList' => DB::table('jenis_pelanggaran')->whereNull('deleted_at')->where('status', 'aktif')
-                ->orderBy('kode_pelanggaran')->get(['id', 'kode_pelanggaran', 'nama_pelanggaran']),
-            'jenisAwal' => (int) $request->query('jenis'),
-        ]);
+        return view('admin.guru.form', ['guru' => null]);
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'jenis_pelanggaran_id'    => ['required', 'integer',
-                Rule::exists('jenis_pelanggaran', 'id')->whereNull('deleted_at')],
-            'nilai_poin'              => ['required', 'integer', 'min:1', 'max:100000'],
-            'tanggal_mulai_berlaku'   => ['required', 'date'],
-            'tanggal_selesai_berlaku' => ['nullable', 'date', 'after:tanggal_mulai_berlaku'],
-            'keterangan'              => ['nullable', 'string', 'max:500'],
-        ], [
-            'jenis_pelanggaran_id.required'  => 'Pilih jenis pelanggaran.',
-            'nilai_poin.required'            => 'Nilai poin wajib diisi.',
-            'nilai_poin.integer'             => 'Nilai poin harus berupa angka bulat.',
-            'nilai_poin.min'                 => 'Nilai poin minimal 1.',
-            'tanggal_mulai_berlaku.required' => 'Tanggal mulai berlaku wajib diisi.',
-            'tanggal_selesai_berlaku.after'  => 'Tanggal selesai harus setelah tanggal mulai.',
-        ]);
+        $data = $this->validasi($request);
 
-        $jenisId = (int) $data['jenis_pelanggaran_id'];
-        $mulai   = $data['tanggal_mulai_berlaku'];
+        DB::table('guru')->insert($data + $this->waktu(true));
 
-        $terakhir = DB::table('bobot_poin')->where('jenis_pelanggaran_id', $jenisId)
-            ->max('tanggal_mulai_berlaku');
-
-        if ($terakhir && $mulai <= $terakhir) {
-            return back()->withInput()->withErrors([
-                'tanggal_mulai_berlaku' => 'Tanggal mulai harus setelah bobot terakhir jenis ini ('
-                    . Carbon::parse($terakhir)->format('d/m/Y') . ').',
-            ]);
-        }
-
-        $tutup = Carbon::parse($mulai)->subDay()->toDateString();
-
-        DB::transaction(function () use ($data, $jenisId, $mulai, $tutup) {
-            // Tutup bobot lama yang masih terbuka atau menjangkau tanggal mulai baru
-            DB::table('bobot_poin')
-                ->where('jenis_pelanggaran_id', $jenisId)
-                ->where(fn ($q) => $q->whereNull('tanggal_selesai_berlaku')
-                    ->orWhere('tanggal_selesai_berlaku', '>=', $mulai))
-                ->update(['tanggal_selesai_berlaku' => $tutup, 'updated_at' => now()]);
-
-            DB::table('bobot_poin')->insert([
-                'jenis_pelanggaran_id'    => $jenisId,
-                'nilai_poin'              => (int) $data['nilai_poin'],
-                'tanggal_mulai_berlaku'   => $mulai,
-                'tanggal_selesai_berlaku' => $data['tanggal_selesai_berlaku'] ?? null,
-                'keterangan'              => $data['keterangan'] ?? null,
-                'dibuat_oleh'             => Auth::id(),
-                'created_at'              => now(),
-                'updated_at'              => now(),
-            ]);
-        });
-
-        return redirect()->route('admin.bobot-poin.index', ['jenis' => $jenisId])
-            ->with('success', 'Bobot poin berhasil ditambahkan.');
+        return redirect()->route('admin.guru.index')
+            ->with('success', 'Data guru berhasil ditambahkan.');
     }
 
-    public function destroy(int $bobot)
+    public function edit(int $guru)
     {
-        $row = DB::table('bobot_poin')->where('id', $bobot)->first();
+        $row = DB::table('guru')->where('id', $guru)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        if (Schema::hasTable('riwayat_pelanggaran')
-            && Schema::hasColumn('riwayat_pelanggaran', 'bobot_poin_id')
-            && DB::table('riwayat_pelanggaran')->where('bobot_poin_id', $row->id)->exists()) {
-            return back()->with('error',
-                'Bobot ini sudah dipakai di riwayat pelanggaran sehingga tidak bisa dihapus. Tambahkan bobot baru untuk mengganti nilainya.');
+        return view('admin.guru.form', ['guru' => $row]);
+    }
+
+    public function update(Request $request, int $guru)
+    {
+        $row = DB::table('guru')->where('id', $guru)->whereNull('deleted_at')->first();
+        abort_unless($row, 404);
+
+        $data = $this->validasi($request, $row->id);
+
+        // user_id sengaja tidak disentuh: tautan akun diatur dari Akun dan Role.
+        DB::table('guru')->where('id', $row->id)->update($data + $this->waktu(false));
+
+        return redirect()->route('admin.guru.index')
+            ->with('success', 'Data guru berhasil diperbarui.');
+    }
+
+    public function destroy(int $guru)
+    {
+        $row = DB::table('guru')->where('id', $guru)->whereNull('deleted_at')->first();
+        abort_unless($row, 404);
+
+        $pesan = DataBerantai::hapus('guru', $row->id);
+
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
-        try {
-            DB::table('bobot_poin')->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error',
-                'Bobot ini sudah dipakai data lain sehingga tidak bisa dihapus. Tambahkan bobot baru untuk mengganti nilainya.');
+        return redirect()->route('admin.guru.index')
+            ->with('success', 'Data guru berhasil dihapus.');
+    }
+
+    private function waktu(bool $baru): array
+    {
+        $hasil = [];
+
+        if (Schema::hasColumn('guru', 'updated_at')) {
+            $hasil['updated_at'] = now();
+        }
+        if ($baru && Schema::hasColumn('guru', 'created_at')) {
+            $hasil['created_at'] = now();
         }
 
-        return redirect()->route('admin.bobot-poin.index')
-            ->with('success', 'Bobot poin berhasil dihapus.');
+        return $hasil;
+    }
+
+    private function validasi(Request $request, ?int $guruId = null): array
+    {
+        return $request->validate([
+            'nama_guru'      => ['required', 'string', 'max:150'],
+            'gelar_depan'    => ['required', 'string', 'max:50'],
+            'gelar_belakang' => ['nullable', 'string', 'max:100'],
+            'nip'            => ['nullable', 'string', 'max:30', Rule::unique('guru', 'nip')->ignore($guruId)],
+            'jenis_kelamin'  => ['nullable', 'in:Laki-laki,Perempuan'],
+            'nomor_telepon'  => ['nullable', 'string', 'max:20'],
+            'email'          => ['required', 'email', 'max:100', Rule::unique('guru', 'email')->ignore($guruId)],
+            'alamat'         => ['nullable', 'string', 'max:500'],
+            'status'         => ['required', 'in:aktif,nonaktif'],
+        ], [
+            'nama_guru.required'   => 'Nama guru wajib diisi.',
+            'gelar_depan.required' => 'Gelar sarjana wajib diisi.',
+            'nip.unique'           => 'NIP sudah terdaftar.',
+            'email.required'       => 'Email wajib diisi.',
+            'email.email'          => 'Format email tidak valid.',
+            'email.unique'         => 'Email sudah terdaftar.',
+            'jenis_kelamin.in'     => 'Pilih jenis kelamin yang tersedia.',
+        ]);
     }
 }

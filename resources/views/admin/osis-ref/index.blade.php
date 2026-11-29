@@ -31,7 +31,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9679;</div>
+                <div class="empty-state-icon"><x-ikon name="award" :size="30" /></div>
                 <h3>Belum Ada Data</h3>
                 <p>Tidak ada data yang cocok dengan filter.</p>
             </div>

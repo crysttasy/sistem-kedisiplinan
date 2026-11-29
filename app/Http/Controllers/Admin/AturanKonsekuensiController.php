@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -116,15 +117,10 @@ class AturanKonsekuensiController extends Controller
         $row = DB::table('aturan_konsekuensi')->where('id', $aturan)->first();
         abort_unless($row, 404);
 
-        try {
-            // Detail ikut terhapus lewat cascade di database.
-            DB::table('aturan_konsekuensi')->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error',
-                'Aturan ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        $pesan = DataBerantai::hapus('aturan_konsekuensi', $row->id);
+
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
         return redirect()->route('admin.aturan-konsekuensi.index')

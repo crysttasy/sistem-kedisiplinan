@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -99,19 +100,10 @@ class PeriodePoinController extends Controller
         $row = DB::table('periode_poin')->where('id', $periode)->first();
         abort_unless($row, 404);
 
-        if (DB::table('aturan_konsekuensi')->where('periode_poin_id', $row->id)->exists()) {
-            return back()->with('error',
-                'Periode ini masih punya aturan konsekuensi. Hapus aturannya dulu, atau ubah status periode menjadi nonaktif.');
-        }
+        $pesan = DataBerantai::hapus('periode_poin', $row->id);
 
-        try {
-            DB::table('periode_poin')->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error',
-                'Periode ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
         return redirect()->route('admin.periode-poin.index')

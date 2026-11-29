@@ -658,8 +658,13 @@
                         </select>
 
                         <span class="create-surat-hint">
-                            Hanya siswa yang memiliki catatan pelanggaran
-                            yang ditampilkan dalam daftar.
+                            @if ($siswaList->isEmpty())
+                                Belum ada siswa dengan konsekuensi tingkat Berat. Tetapkan konsekuensi
+                                lebih dulu lewat menu Poin Siswa. Pastikan juga Admin sudah mengisi
+                                Master Konsekuensi (tingkat Berat) dan Aturan Konsekuensi untuk periode aktif.
+                            @else
+                                Hanya siswa dengan konsekuensi tingkat Berat yang ditampilkan dalam daftar.
+                            @endif
                         </span>
                     </div>
 
@@ -915,6 +920,35 @@
                     >
 
                     @error('tanggal_surat')
+                        <span class="create-surat-error">{{ $message }}</span>
+                    @enderror
+                </div>
+
+                <div class="create-surat-field">
+                    <label for="tanggal_panggilan">Tanggal Pemanggilan</label>
+                    <input type="date" id="tanggal_panggilan" name="tanggal_panggilan"
+                           value="{{ old('tanggal_panggilan', now()->addWeekdays(3)->toDateString()) }}"
+                           class="create-surat-control">
+                    <span class="create-surat-hint">Hari terisi otomatis. Dipakai kalau template memuat jadwal pemanggilan.</span>
+                    @error('tanggal_panggilan')
+                        <span class="create-surat-error">{{ $message }}</span>
+                    @enderror
+                </div>
+
+                <div class="create-surat-field">
+                    <label for="jam_panggilan">Jam Pemanggilan</label>
+                    <input type="time" id="jam_panggilan" name="jam_panggilan"
+                           value="{{ old('jam_panggilan', '09:00') }}" class="create-surat-control">
+                    @error('jam_panggilan')
+                        <span class="create-surat-error">{{ $message }}</span>
+                    @enderror
+                </div>
+
+                <div class="create-surat-field">
+                    <label for="tempat_panggilan">Tempat Pemanggilan</label>
+                    <input type="text" id="tempat_panggilan" name="tempat_panggilan" maxlength="120"
+                           value="{{ old('tempat_panggilan', 'Ruang Kesiswaan') }}" class="create-surat-control">
+                    @error('tempat_panggilan')
                         <span class="create-surat-error">{{ $message }}</span>
                     @enderror
                 </div>

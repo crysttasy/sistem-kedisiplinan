@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use App\Support\FormatNama;
 use Illuminate\Database\QueryException;
@@ -111,14 +112,10 @@ class PenugasanWaliController extends Controller
         $row = DB::table('penugasan_wali_kelas')->where('id', $penugasan)->first();
         abort_unless($row, 404);
 
-        try {
-            DB::table('penugasan_wali_kelas')->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error',
-                'Penugasan ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        $pesan = DataBerantai::hapus('penugasan_wali_kelas', $row->id);
+
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
         return redirect()->route('admin.penugasan-wali.index')

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -99,18 +100,10 @@ class RefOsisController extends Controller
         $row = DB::table($cfg['tabel'])->where('id', $id)->first();
         abort_unless($row, 404);
 
-        if (DB::table('anggota_osis')->where($cfg['fk'], $row->id)->exists()) {
-            return back()->with('error',
-                'Data ini masih dipakai oleh anggota OSIS. Ganti dulu jabatan atau bidang anggotanya, atau ubah statusnya menjadi nonaktif.');
-        }
+        $pesan = DataBerantai::hapus($cfg['tabel'], $row->id);
 
-        try {
-            DB::table($cfg['tabel'])->where('id', $row->id)->delete();
-        } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
-                throw $e;
-            }
-            return back()->with('error', 'Data ini sudah dipakai data lain sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
 
         return redirect()->route('admin.osis-ref.index', ['jenis' => $jenis])

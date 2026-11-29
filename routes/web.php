@@ -4,9 +4,9 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardAdminController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardKesiswaanController;
-use App\Http\Controllers\DashboardPelaporController;
 use App\Http\Controllers\DataPelanggaranController;
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\LogoSekolahController;
 use App\Http\Controllers\PemeriksaanController;
 use App\Http\Controllers\PoinSiswaController;
 use App\Http\Controllers\RekapitulasiController;
@@ -35,33 +35,26 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/kesiswaan', DashboardKesiswaanController::class)
             ->middleware('role:Guru Piket/Kesiswaan')->name('kesiswaan');
 
-        Route::view('/wali-kelas', 'dashboards.wali-kelas')
+        Route::get('/wali-kelas', [WaliKelasController::class, 'dashboard'])
             ->middleware('role:Wali Kelas')->name('wali-kelas');
-
-        Route::get('/guru-mapel', DashboardPelaporController::class)
-            ->middleware('role:Guru Mata Pelajaran')->name('guru-mapel');
-
-        Route::get('/osis', DashboardPelaporController::class)
-            ->middleware('role:OSIS')->name('osis');
     });
 
     // Bukti: boleh dibuka pemilik laporan dan Kesiswaan (dicek di controller)
     Route::get('/laporan/bukti/{bukti}', [LaporanController::class, 'bukti'])
         ->name('laporan.bukti');
 
-    // Pelaporan: hanya OSIS dan Guru Mata Pelajaran
-    // Rute dengan kata tetap (buat, cari-siswa, cari-jenis) harus di atas rute {laporan}
+    // Logo sekolah disajikan lewat route agar tidak bergantung pada storage:link.
+    Route::get('/logo-sekolah', LogoSekolahController::class)->name('logo.sekolah');
+
+    // Pelaporan: hanya OSIS dan Guru Mata Pelajaran. Mereka hanya punya SATU halaman: form laporan (laporan.create).
+    // Tidak ada daftar "Laporan Saya" dan tidak ada halaman detail laporan untuk dua role ini.
     Route::middleware('role:OSIS,Guru Mata Pelajaran')
         ->prefix('laporan')->name('laporan.')->group(function () {
-            Route::get('/', [LaporanController::class, 'index'])->name('index');
+            Route::get('/', fn () => redirect()->route('laporan.create'))->name('index');
             Route::get('/buat', [LaporanController::class, 'create'])->name('create');
             Route::get('/cari-siswa', [LaporanController::class, 'cariSiswa'])->name('cariSiswa');
             Route::get('/cari-jenis', [LaporanController::class, 'cariJenis'])->name('cariJenis');
             Route::post('/', [LaporanController::class, 'store'])->name('store');
-            Route::get('/{laporan}', [LaporanController::class, 'show'])
-                ->whereNumber('laporan')->name('show');
-            Route::post('/{laporan}/batalkan', [LaporanController::class, 'batalkan'])
-                ->whereNumber('laporan')->name('batalkan');
         });
 
     // Kesiswaan: pemeriksaan, pelanggaran resmi, poin, konsekuensi, tindak lanjut, surat
@@ -69,8 +62,9 @@ Route::middleware(['auth', 'role'])->group(function () {
         ->prefix('kesiswaan')->name('kesiswaan.')->group(function () {
             Route::get('/laporan', [PemeriksaanController::class, 'index'])->name('laporan.index');
             Route::get('/laporan/{laporan}', [PemeriksaanController::class, 'show'])->name('laporan.show');
-            Route::post('/laporan/{laporan}/setujui', [PemeriksaanController::class, 'setujui'])->name('laporan.setujui');
-            Route::post('/laporan/{laporan}/tolak', [PemeriksaanController::class, 'tolak'])->name('laporan.tolak');
+            // Laporan langsung tercatat. Kesiswaan hanya bisa mengoreksi laporan yang keliru.
+            Route::post('/laporan/{laporan}/koreksi', [PemeriksaanController::class, 'koreksi'])
+                ->whereNumber('laporan')->name('laporan.koreksi');
 
             Route::get('/pelanggaran', [DataPelanggaranController::class, 'index'])->name('pelanggaran.index');
 
@@ -102,6 +96,8 @@ Route::middleware(['auth', 'role'])->group(function () {
     Route::middleware('role:Wali Kelas')
         ->prefix('wali-kelas')->name('walikelas.')->group(function () {
             Route::get('/siswa', [WaliKelasController::class, 'siswa'])->name('siswa.index');
+            Route::get('/siswa/{siswa}', [WaliKelasController::class, 'siswaDetail'])
+                ->whereNumber('siswa')->name('siswa.show');
             Route::get('/pelanggaran', [WaliKelasController::class, 'pelanggaran'])->name('pelanggaran.index');
             Route::get('/rekap', [WaliKelasController::class, 'rekap'])->name('rekap.index');
             Route::get('/rekap/cetak', [WaliKelasController::class, 'cetak'])->name('rekap.cetak');

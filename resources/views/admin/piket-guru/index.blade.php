@@ -34,7 +34,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9719;</div>
+                <div class="empty-state-icon"><x-ikon name="clock" :size="30" /></div>
                 <h3>Tidak Ada Jadwal Piket</h3>
                 <p>Belum ada jadwal yang cocok dengan filter.</p>
             </div>

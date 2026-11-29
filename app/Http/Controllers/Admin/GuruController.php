@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,27 +74,11 @@ class GuruController extends Controller
         $row = DB::table('guru')->where('id', $guru)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        $waliAktif = DB::table('penugasan_wali_kelas')
-            ->where('guru_id', $row->id)
-            ->where('status', 'aktif')
-            ->exists();
+        $pesan = DataBerantai::hapus('guru', $row->id);
 
-        $piketAktif = DB::table('detail_piket_guru as d')
-            ->join('jadwal_piket_guru as j', 'j.id', '=', 'd.jadwal_piket_guru_id')
-            ->where('d.guru_id', $row->id)
-            ->where('j.status', 'aktif')
-            ->exists();
-
-        if ($waliAktif || $piketAktif) {
-            return back()->with('error',
-                'Guru ini masih menjadi wali kelas aktif atau terdaftar di jadwal piket aktif. Selesaikan penugasannya dulu, atau ubah status guru menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
-
-        // Soft delete. Tautan akun dilepas, akun login tidak ikut dihapus.
-        DB::table('guru')->where('id', $row->id)->update([
-            'deleted_at' => now(),
-            'user_id'    => null,
-        ] + (Schema::hasColumn('guru', 'updated_at') ? ['updated_at' => now()] : []));
 
         return redirect()->route('admin.guru.index')
             ->with('success', 'Data guru berhasil dihapus.');

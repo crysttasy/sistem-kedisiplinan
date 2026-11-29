@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -74,21 +75,11 @@ class TahunAjaranController extends Controller
         $row = DB::table('tahun_ajaran')->where('id', $tahunAjaran)->first();
         abort_unless($row, 404);
 
-        if ($row->is_aktif) {
-            return back()->with('error', 'Tahun ajaran yang sedang aktif tidak bisa dihapus. Aktifkan tahun ajaran lain dulu.');
+        $pesan = DataBerantai::hapus('tahun_ajaran', $row->id);
+
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
-
-        $dipakai = DB::table('penugasan_wali_kelas')->where('tahun_ajaran_id', $row->id)->exists()
-            || DB::table('riwayat_kelas_siswa')->where('tahun_ajaran_id', $row->id)->exists()
-            || DB::table('periode_osis')->where('tahun_ajaran_id', $row->id)->exists()
-            || DB::table('jadwal_piket_guru')->where('tahun_ajaran_id', $row->id)->exists();
-
-        if ($dipakai) {
-            return back()->with('error',
-                'Tahun ajaran ini sudah dipakai oleh data lain (wali kelas, riwayat kelas, periode OSIS, atau jadwal piket) sehingga tidak bisa dihapus.');
-        }
-
-        DB::table('tahun_ajaran')->where('id', $row->id)->delete();
 
         return redirect()->route('admin.tahun-ajaran.index')
             ->with('success', 'Tahun ajaran berhasil dihapus.');

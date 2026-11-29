@@ -1,133 +1,232 @@
-
 @extends('layouts.app')
 
 @section('title', 'Dashboard Wali Kelas')
 @section('role', 'Wali Kelas')
 @section('heading', 'Dashboard Wali Kelas')
-@section('subheading', 'Pusat informasi kedisiplinan dan surat resmi kelas Anda.')
+@section('subheading', 'Pantau kedisiplinan siswa dan surat resmi kelas perwalian Anda.')
 
 @section('content')
+@include('walikelas._gaya')
 
-    {{-- SAMBUTAN WALI KELAS --}}
-    <section class="welcome-card walikelas-welcome">
+{{-- SAMBUTAN --}}
+<section class="welcome-card walikelas-welcome">
+    <div class="walikelas-welcome-content">
+        <span class="welcome-label">PANEL WALI KELAS{{ $kelas->isNotEmpty() ? ' · ' . $kelas->implode(', ') : '' }}</span>
 
-        <div class="walikelas-welcome-content">
-            <span class="welcome-label">PANEL WALI KELAS</span>
+        <h2>Selamat datang, {{ auth()->user()->name }}!</h2>
 
-            <h2>Selamat datang, {{ auth()->user()->name }}!</h2>
+        <p>
+            @if ($kelas->isEmpty())
+                Anda belum memiliki penugasan wali kelas yang aktif. Hubungi Admin untuk mengatur penugasan.
+            @elseif ($periode)
+                Periode berjalan: <strong>{{ $periode->nama_periode }}</strong>
+                ({{ \Carbon\Carbon::parse($periode->tanggal_mulai)->translatedFormat('d M Y') }}
+                &ndash; {{ \Carbon\Carbon::parse($periode->tanggal_selesai)->translatedFormat('d M Y') }}).
+                Pantau siswa Anda dan baca surat dari Kesiswaan.
+            @else
+                Belum ada periode poin yang berjalan hari ini. Data poin akan tampil saat periode aktif.
+            @endif
+        </p>
 
-            <p>
-                Pantau perkembangan kedisiplinan siswa di kelas Anda
-                dan akses surat resmi yang diterbitkan oleh bagian Kesiswaan.
-            </p>
-
-            <div class="welcome-actions">
-                <a href="{{ route('walikelas.surat.index') }}"
-                    class="walikelas-primary-button">
-                    <svg viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8"
-                        stroke-linecap="round" stroke-linejoin="round"
-                        aria-hidden="true">
-                        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5v-12Z"/>
-                        <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20"/>
-                        <path d="M8 7h8M8 10h8"/>
-                    </svg>
-                    Lihat Surat dari Kesiswaan
-                    <span aria-hidden="true">&rarr;</span>
-                </a>
-            </div>
+        <div class="welcome-actions">
+            <a href="{{ route('walikelas.siswa.index') }}" class="walikelas-primary-button">
+                <x-ikon name="users" :size="18" /> Lihat Siswa Kelas <span aria-hidden="true">&rarr;</span>
+            </a>
         </div>
+    </div>
 
-        <div class="walikelas-welcome-decoration" aria-hidden="true">
-            <svg viewBox="0 0 180 180" fill="none">
-                <rect x="35" y="35" width="110" height="110" rx="18"
-                    stroke="currentColor" stroke-width="2"/>
-                <path d="M58 66h64M58 87h64M58 108h40"
-                    stroke="currentColor" stroke-width="3"
-                    stroke-linecap="round"/>
-                <path d="m105 126 12 12 25-28"
-                    stroke="currentColor" stroke-width="3"
-                    stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+    <div class="walikelas-welcome-decoration" aria-hidden="true">
+        <svg viewBox="0 0 180 180" fill="none">
+            <rect x="35" y="35" width="110" height="110" rx="18" stroke="currentColor" stroke-width="2"/>
+            <path d="M58 66h64M58 87h64M58 108h40" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            <path d="m105 126 12 12 25-28" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+    </div>
+</section>
+
+@if ($kelas->isEmpty())
+    <section class="section">
+        <div class="wk-kartu wk-kosong">
+            <div class="ikon-bulat"><x-ikon name="class" :size="30" /></div>
+            <h3>Belum Ada Kelas Perwalian</h3>
+            <p>Data siswa, pelanggaran, dan surat akan muncul di sini setelah Admin menetapkan Anda sebagai wali kelas.</p>
         </div>
-
     </section>
+@else
 
-    {{-- AKSES INFORMASI --}}
-    <section class="section walikelas-section">
+{{-- STATISTIK --}}
+<section class="kesiswaan-stats-grid">
+    <article class="kesiswaan-stat-card">
+        <div class="kesiswaan-stat-top">
+            <span class="kesiswaan-stat-icon blue"><x-ikon name="users" :size="22" /></span>
+            <span class="kesiswaan-stat-caption">KELAS ANDA</span>
+        </div>
+        <div class="kesiswaan-stat-value">{{ $jumlahSiswa }}</div>
+        <div class="kesiswaan-stat-label">Siswa Aktif</div>
+    </article>
 
-        <div class="section-heading">
+    <article class="kesiswaan-stat-card">
+        <div class="kesiswaan-stat-top">
+            <span class="kesiswaan-stat-icon orange"><x-ikon name="warning" :size="22" /></span>
+            <span class="kesiswaan-stat-caption">PERIODE INI</span>
+        </div>
+        <div class="kesiswaan-stat-value">{{ (int) $ringkas->jumlah }}</div>
+        <div class="kesiswaan-stat-label">Pelanggaran Tercatat</div>
+    </article>
+
+    <article class="kesiswaan-stat-card">
+        <div class="kesiswaan-stat-top">
+            <span class="kesiswaan-stat-icon red"><x-ikon name="chart" :size="22" /></span>
+            <span class="kesiswaan-stat-caption">PERIODE INI</span>
+        </div>
+        <div class="kesiswaan-stat-value">{{ (int) $ringkas->poin }}</div>
+        <div class="kesiswaan-stat-label">Total Poin &middot; {{ (int) $ringkas->siswa }} siswa</div>
+    </article>
+
+    <article class="kesiswaan-stat-card">
+        <div class="kesiswaan-stat-top">
+            <span class="kesiswaan-stat-icon green"><x-ikon name="mail" :size="22" /></span>
+            <span class="kesiswaan-stat-caption">SURAT RESMI</span>
+        </div>
+        <div class="kesiswaan-stat-value">{{ $jumlahSurat }}</div>
+        <div class="kesiswaan-stat-label">Surat Diterbitkan</div>
+    </article>
+</section>
+
+{{-- DUA KOLOM: PERLU PERHATIAN & TERBARU --}}
+<div class="wk-dua">
+    <section>
+        <div class="wk-judul">
             <div>
-                <h2>Akses Informasi</h2>
-                <p class="walikelas-section-description">
-                    Informasi dan layanan yang dapat diakses oleh Wali Kelas.
-                </p>
+                <h2>Siswa Perlu Perhatian</h2>
+                <p>Poin tertinggi pada periode berjalan.</p>
             </div>
+            <a href="{{ route('walikelas.rekap.index') }}" class="wk-lihat">Rekap <x-ikon name="arrow" :size="15" /></a>
         </div>
 
-        <div class="walikelas-info-grid">
-
-            {{-- PEMANTAUAN KEDISIPLINAN --}}
-            <article class="panel walikelas-info-card">
-
-                <div class="walikelas-info-icon blue">
-                    <svg viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8"
-                        stroke-linecap="round" stroke-linejoin="round"
-                        aria-hidden="true">
-                        <path d="M4 19V5M4 19h16"/>
-                        <path d="m7 15 4-4 3 2 5-6"/>
-                        <path d="M16 7h3v3"/>
-                    </svg>
+        <div class="wk-kartu">
+            @if ($perhatian->isEmpty())
+                <div class="wk-kosong">
+                    <div class="ikon-bulat"><x-ikon name="check" :size="30" /></div>
+                    <h3>Semua Aman</h3>
+                    <p>Belum ada siswa yang mendapat poin pada periode berjalan.</p>
                 </div>
-
-                <div class="walikelas-info-content">
-                    <span class="walikelas-info-label">INFORMASI KELAS</span>
-
-                    <h3>Pemantauan Kedisiplinan</h3>
-
-                    <p>
-                        Gunakan informasi kedisiplinan siswa sebagai
-                        bahan evaluasi dan pembinaan di kelas.
-                    </p>
-                </div>
-
-            </article>
-
-            {{-- SURAT KESISWAAN --}}
-            <article class="panel walikelas-info-card">
-
-                <div class="walikelas-info-icon green">
-                    <svg viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8"
-                        stroke-linecap="round" stroke-linejoin="round"
-                        aria-hidden="true">
-                        <rect x="3" y="5" width="18" height="14" rx="2"/>
-                        <path d="m3 7 9 6 9-6"/>
-                    </svg>
-                </div>
-
-                <div class="walikelas-info-content">
-                    <span class="walikelas-info-label">SURAT RESMI</span>
-
-                    <h3>Surat dari Kesiswaan</h3>
-
-                    <p>
-                        Baca dan periksa surat resmi yang diterbitkan
-                        oleh bagian Kesiswaan terkait kedisiplinan siswa.
-                    </p>
-
-                    <a href="{{ route('walikelas.surat.index') }}"
-                        class="walikelas-info-link">
-                        Buka Daftar Surat
-                        <span aria-hidden="true">&rarr;</span>
-                    </a>
-                </div>
-
-            </article>
-
+            @else
+                <ul class="wk-daftar">
+                    @foreach ($perhatian as $s)
+                        <li>
+                            <a href="{{ route('walikelas.siswa.show', $s->id) }}" class="wk-baris">
+                                <div class="wk-avatar a{{ $s->id % 4 }}">{{ mb_strtoupper(mb_substr($s->nama_siswa, 0, 1)) }}</div>
+                                <div class="wk-baris-isi">
+                                    <strong>{{ $s->nama_siswa }}</strong>
+                                    <small>{{ $s->nama_kelas }} &middot; {{ $s->jumlah }} pelanggaran</small>
+                                </div>
+                                <div class="wk-baris-kanan">
+                                    <span class="wk-poin">{{ (int) $s->total_poin }} poin</span>
+                                    <span class="wk-badge {{ $s->status_kelas }}">{{ $s->status_teks }}</span>
+                                </div>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         </div>
-
     </section>
 
+    <section>
+        <div class="wk-judul">
+            <div>
+                <h2>Pelanggaran Terbaru</h2>
+                <p>Catatan terakhir di kelas Anda.</p>
+            </div>
+            <a href="{{ route('walikelas.pelanggaran.index') }}" class="wk-lihat">Lihat Semua <x-ikon name="arrow" :size="15" /></a>
+        </div>
+
+        <div class="wk-kartu">
+            @if ($terbaru->isEmpty())
+                <div class="wk-kosong">
+                    <div class="ikon-bulat"><x-ikon name="history" :size="30" /></div>
+                    <h3>Belum Ada Pelanggaran</h3>
+                    <p>Pelanggaran siswa kelas Anda akan tampil di sini.</p>
+                </div>
+            @else
+                <ul class="wk-daftar">
+                    @foreach ($terbaru as $r)
+                        <li>
+                            <a href="{{ route('walikelas.siswa.show', $r->siswa_id) }}" class="wk-baris">
+                                <div class="wk-avatar a{{ $r->siswa_id % 4 }}">{{ mb_strtoupper(mb_substr($r->nama_siswa, 0, 1)) }}</div>
+                                <div class="wk-baris-isi">
+                                    <strong>{{ $r->nama_siswa }}</strong>
+                                    <small>{{ $r->nama_pelanggaran }} &middot; {{ \Carbon\Carbon::parse($r->waktu_kejadian)->translatedFormat('d M Y, H:i') }}</small>
+                                </div>
+                                <span class="wk-poin">+{{ $r->poin_diberikan }}</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    </section>
+</div>
+
+{{-- SURAT TERBARU --}}
+<section class="wk-bagian">
+    <div class="wk-judul">
+        <div>
+            <h2>Surat dari Kesiswaan</h2>
+            <p>Surat resmi terbaru untuk siswa kelas Anda.</p>
+        </div>
+        <a href="{{ route('walikelas.surat.index') }}" class="wk-lihat">Buka Daftar Surat <x-ikon name="arrow" :size="15" /></a>
+    </div>
+
+    <div class="wk-kartu">
+        @if ($suratTerbaru->isEmpty())
+            <div class="wk-kosong">
+                <div class="ikon-bulat"><x-ikon name="mail" :size="30" /></div>
+                <h3>Belum Ada Surat</h3>
+                <p>Surat yang diterbitkan Kesiswaan untuk siswa kelas Anda akan muncul di sini.</p>
+            </div>
+        @else
+            <ul class="wk-daftar">
+                @foreach ($suratTerbaru as $su)
+                    <li>
+                        <a href="{{ route('walikelas.surat.show', $su->id) }}" class="wk-baris">
+                            <div class="wk-avatar a1"><x-ikon name="mail" :size="20" /></div>
+                            <div class="wk-baris-isi">
+                                <strong>{{ $su->perihal }}</strong>
+                                <small>{{ $su->nama_siswa }} &middot; {{ $su->nomor_surat }}</small>
+                            </div>
+                            <small>{{ \Carbon\Carbon::parse($su->tanggal_surat)->translatedFormat('d M Y') }}</small>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </div>
+</section>
+
+{{-- AKSES CEPAT --}}
+<section class="wk-bagian">
+    <div class="wk-judul"><h2>Akses Cepat</h2></div>
+    <div class="wk-tile-grid">
+        <a href="{{ route('walikelas.siswa.index') }}" class="wk-kartu wk-tile">
+            <div class="wk-mini-ikon"><x-ikon name="users" :size="22" /></div>
+            <div><strong>Data Siswa Kelas</strong><small>Profil dan poin tiap siswa</small></div>
+        </a>
+        <a href="{{ route('walikelas.pelanggaran.index') }}" class="wk-kartu wk-tile">
+            <div class="wk-mini-ikon oranye"><x-ikon name="history" :size="22" /></div>
+            <div><strong>Riwayat Pelanggaran</strong><small>Lengkap dengan pratinjau</small></div>
+        </a>
+        <a href="{{ route('walikelas.rekap.index') }}" class="wk-kartu wk-tile">
+            <div class="wk-mini-ikon hijau"><x-ikon name="chart" :size="22" /></div>
+            <div><strong>Rekap Kelas</strong><small>Rekap poin dan cetak</small></div>
+        </a>
+        <a href="{{ route('walikelas.surat.index') }}" class="wk-kartu wk-tile">
+            <div class="wk-mini-ikon merah"><x-ikon name="mail" :size="22" /></div>
+            <div><strong>Surat Kesiswaan</strong><small>Surat resmi terbit</small></div>
+        </a>
+    </div>
+</section>
+
+@endif
 @endsection

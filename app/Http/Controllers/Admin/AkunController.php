@@ -183,8 +183,7 @@ class AkunController extends Controller
                 throw $e;
             }
 
-            return back()->with('error',
-                'Akun ini sudah punya riwayat (laporan atau log) sehingga tidak bisa dihapus. Nonaktifkan lewat menu Ubah.');
+            return back()->with('error', \App\Support\DataBerantai::pesanTerpakai($e));
         }
 
         return redirect()->route('admin.akun.index')

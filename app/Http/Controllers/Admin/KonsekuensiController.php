@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -95,24 +96,11 @@ class KonsekuensiController extends Controller
         $row = DB::table('konsekuensi')->where('id', $konsekuensi)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        $dipakai = DB::table('aturan_konsekuensi_detail')->where('konsekuensi_id', $row->id)->exists();
+        $pesan = DataBerantai::hapus('konsekuensi', $row->id);
 
-        if (! $dipakai
-            && Schema::hasTable('detail_tindak_lanjut')
-            && Schema::hasColumn('detail_tindak_lanjut', 'konsekuensi_id')
-            && DB::table('detail_tindak_lanjut')->where('konsekuensi_id', $row->id)->exists()) {
-            $dipakai = true;
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
-
-        if ($dipakai) {
-            return back()->with('error',
-                'Konsekuensi ini sudah dipakai di aturan konsekuensi atau tindak lanjut sehingga tidak bisa dihapus. Ubah statusnya menjadi nonaktif.');
-        }
-
-        DB::table('konsekuensi')->where('id', $row->id)->update([
-            'deleted_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         return redirect()->route('admin.konsekuensi.index')
             ->with('success', 'Konsekuensi berhasil dihapus.');

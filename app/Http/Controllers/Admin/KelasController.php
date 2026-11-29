@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -80,26 +81,11 @@ class KelasController extends Controller
         $row = DB::table('kelas')->where('id', $kelas)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        $waliAktif = DB::table('penugasan_wali_kelas')
-            ->where('kelas_id', $row->id)
-            ->where('status', 'aktif')
-            ->exists();
+        $pesan = DataBerantai::hapus('kelas', $row->id);
 
-        if ($waliAktif) {
-            return back()->with('error',
-                'Kelas ini masih punya penugasan wali kelas aktif. Selesaikan penugasannya dulu, atau ubah status kelas menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
-
-        if (Schema::hasTable('riwayat_kelas_siswa')
-            && DB::table('riwayat_kelas_siswa')->where('kelas_id', $row->id)->exists()) {
-            return back()->with('error',
-                'Kelas ini sudah punya riwayat siswa sehingga tidak bisa dihapus. Ubah status kelas menjadi nonaktif.');
-        }
-
-        DB::table('kelas')->where('id', $row->id)->update([
-            'deleted_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         return redirect()->route('admin.kelas.index')
             ->with('success', 'Data kelas berhasil dihapus.');

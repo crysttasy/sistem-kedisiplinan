@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\DataBerantai;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -111,22 +112,11 @@ class KategoriPelanggaranController extends Controller
         $row = DB::table('kategori_pelanggaran')->where('id', $kategori)->whereNull('deleted_at')->first();
         abort_unless($row, 404);
 
-        $dipakai = DB::table('jenis_pelanggaran')
-            ->where('kategori_pelanggaran_id', $row->id)
-            ->whereNull('deleted_at')
-            ->exists();
+        $pesan = DataBerantai::hapus('kategori_pelanggaran', $row->id);
 
-        if ($dipakai) {
-            return back()->with('error',
-                'Kategori ini masih punya jenis pelanggaran. Hapus atau pindahkan jenisnya dulu, atau ubah status kategori menjadi nonaktif.');
+        if ($pesan) {
+            return back()->with('error', $pesan);
         }
-
-        // Kode dilepas supaya bisa dipakai kategori baru.
-        DB::table('kategori_pelanggaran')->where('id', $row->id)->update([
-            'kode_kategori' => null,
-            'deleted_at'    => now(),
-            'updated_at'    => now(),
-        ]);
 
         return redirect()->route('admin.kategori-pelanggaran.index')
             ->with('success', 'Kategori pelanggaran berhasil dihapus.');

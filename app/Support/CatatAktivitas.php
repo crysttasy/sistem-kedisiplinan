@@ -8,12 +8,25 @@ use Throwable;
 
 class CatatAktivitas
 {
+    /** true bila controller sudah mencatat aktivitas pada request ini (supaya middleware tidak mencatat ganda). */
+    public static bool $manual = false;
+
+    /** Dipakai middleware: mencatat tanpa menandai sebagai catatan manual. */
+    public static function catatOtomatis(string $aktivitas, ?string $deskripsi = null): void
+    {
+        $tadi = self::$manual;
+        self::catat($aktivitas, $deskripsi);
+        self::$manual = $tadi;
+    }
+
     /**
      * Catat satu aktivitas ke log_aktivitas.
      * Kegagalan mencatat tidak boleh mengganggu proses utama, jadi errornya ditelan.
      */
     public static function catat(string $aktivitas, ?string $deskripsi = null, ?int $userId = null): void
     {
+        self::$manual = true;
+
         try {
             $request = request();
 

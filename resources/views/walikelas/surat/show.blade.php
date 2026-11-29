@@ -294,7 +294,7 @@
                 class="detail-surat-btn detail-surat-btn-primary"
                 onclick="window.print()"
             >
-                &#128438; Cetak / Simpan PDF
+                <x-ikon name="print" :size="16" /> Cetak / Simpan PDF
             </button>
         </div>
     </div>

@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
     <link rel="stylesheet" href="{{ asset('css/komponen.css') }}">
     <link rel="stylesheet" href="{{ asset('css/tema.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/percantik.css') }}?v=1">
 
     {{-- LOGOUT MODAL STYLE --}}
     <style>
@@ -607,5 +608,10 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
+    @php($kunciHalaman = \App\Support\DataBerantai::kunciHalaman(request()))
+    @if ($kunciHalaman)
+        <script>window.KUNCI = @json($kunciHalaman);</script>
+    @endif
+    <script src="{{ asset('js/ui.js') }}?v=2" defer></script>
 </body>
 </html>

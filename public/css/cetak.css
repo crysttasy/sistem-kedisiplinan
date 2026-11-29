@@ -1,0 +1,442 @@
+/* =========================================================
+   TAMPILAN CETAK / PDF LAPORAN
+   Dipakai halaman rekapitulasi Kesiswaan dan Wali Kelas.
+   ========================================================= */
+:root {
+    --navy: #14305C;
+    --biru: #2F5DAA;
+    --biru-muda: #E8F0FD;
+    --garis: #D7E2F3;
+    --teks: #1E2B40;
+    --redup: #6B7C93;
+    --hijau: #1E8A5C;
+    --oranye: #C7730E;
+    --ungu: #6A4FB8;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+    background: #E9EEF6;
+    color: var(--teks);
+    font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.55;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+/* ---------- toolbar (hanya di layar) ---------- */
+.toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 24px;
+    background: rgba(20, 48, 92, .94);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    box-shadow: 0 6px 20px rgba(12, 27, 48, .25);
+}
+
+.toolbar-info { display: flex; flex-direction: column; line-height: 1.3; }
+.toolbar-info strong { font-size: 14px; }
+.toolbar-info span { font-size: 12px; opacity: .75; }
+
+.toolbar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border: 0;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--navy);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+    transition: transform .15s ease;
+}
+
+.toolbar button:hover { transform: translateY(-1px); }
+.toolbar .close-btn { background: transparent; color: #fff; box-shadow: none; border: 1px solid rgba(255, 255, 255, .4); }
+.toolbar svg { flex-shrink: 0; }
+
+/* ---------- kertas ---------- */
+.document, .report {
+    position: relative;
+    width: 210mm;
+    max-width: calc(100% - 32px);
+    margin: 26px auto 60px;
+    padding: 16mm 15mm 14mm;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 16px 50px rgba(20, 35, 60, .18);
+    overflow: hidden;
+}
+
+.document::before, .report::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 7px;
+    background: linear-gradient(90deg, var(--navy), var(--biru) 60%, #66B5D6);
+}
+
+/* ---------- kop sekolah (Kesiswaan) ---------- */
+.kop {
+    display: grid;
+    grid-template-columns: 22mm minmax(0, 1fr) 22mm;
+    align-items: center;
+    gap: 6mm;
+    padding-top: 2mm;
+    text-align: center;
+}
+
+.kop-logo { display: flex; align-items: center; justify-content: center; }
+.kop-logo img { display: block; width: 20mm; height: 20mm; object-fit: contain; }
+.kop-spacer { width: 22mm; }
+
+.kop-identitas h1 {
+    margin: 0 0 2px;
+    color: var(--navy);
+    font-size: 16.5pt;
+    font-weight: 800;
+    letter-spacing: .6px;
+    line-height: 1.25;
+    text-transform: uppercase;
+}
+
+.kop-identitas p { margin: 1px 0; color: var(--redup); font-size: 9pt; }
+
+.kop-garis {
+    height: 4px;
+    margin: 4mm 0 7mm;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--navy), var(--biru) 55%, #66B5D6);
+}
+
+/* ---------- judul laporan ---------- */
+.report-heading { margin: 0 0 6mm; text-align: center; }
+
+.report-heading .label {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 3px 14px;
+    border-radius: 999px;
+    background: var(--biru-muda);
+    color: var(--biru);
+    font-size: 8pt;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+}
+
+.report-heading h2 {
+    margin: 0 0 4px;
+    color: var(--navy);
+    font-size: 19pt;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.report-heading p { margin: 0; color: var(--redup); font-size: 10pt; }
+
+.report-info {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4mm;
+    margin-bottom: 7mm;
+}
+
+.report-info-item {
+    padding: 8px 12px;
+    border: 1px solid var(--garis);
+    border-radius: 10px;
+    background: #F8FAFE;
+}
+
+.report-info-item span { display: block; color: var(--redup); font-size: 8pt; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; }
+.report-info-item strong { color: var(--navy); font-size: 10.5pt; }
+
+/* ---------- judul bagian ---------- */
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8mm 0 4mm;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--garis);
+    color: var(--navy);
+    font-size: 10.5pt;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    break-after: avoid;
+}
+
+.section-number {
+    display: grid;
+    place-items: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 9pt;
+    letter-spacing: 0;
+}
+
+/* ---------- kartu ringkasan ---------- */
+.stat-grid, .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4mm;
+    margin-bottom: 6mm;
+}
+
+.stat-card, .summary-item {
+    position: relative;
+    padding: 12px 14px 12px 18px;
+    border: 1px solid var(--garis);
+    border-radius: 12px;
+    background: linear-gradient(135deg, #FFFFFF, #F4F8FE);
+    overflow: hidden;
+}
+
+.stat-card::before, .summary-item::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: var(--biru);
+}
+
+.stat-card.green::before { background: var(--hijau); }
+.stat-card.orange::before { background: var(--oranye); }
+.stat-card.purple::before { background: var(--ungu); }
+
+.stat-card span, .summary-label {
+    display: block;
+    color: var(--redup);
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+}
+
+.stat-card strong, .summary-value {
+    display: block;
+    margin-top: 2px;
+    color: var(--navy);
+    font-size: 19pt;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.summary-value.small { font-size: 11pt; line-height: 1.3; padding-top: 5px; }
+
+/* ---------- tabel ---------- */
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 9.5pt; }
+
+th {
+    padding: 8px 10px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+th:first-child { border-top-left-radius: 8px; }
+th:last-child { border-top-right-radius: 8px; }
+
+td { padding: 8px 10px; border-bottom: 1px solid #E5ECF7; vertical-align: top; }
+tbody tr:nth-child(even) td { background: #F7FAFE; }
+
+.text-center, th.text-center, td.num, th.num, td.poin-value { text-align: center; }
+.text-bold { font-weight: 700; color: var(--navy); }
+.point-value, .poin-value { color: var(--biru); font-weight: 800; }
+.date-col { width: 24%; }
+.num { width: 11%; }
+
+.report-table tfoot th {
+    background: var(--biru-muda);
+    color: var(--navy);
+    border-radius: 0;
+}
+
+.report-table tfoot th:first-child { border-bottom-left-radius: 8px; }
+.report-table tfoot th:last-child { border-bottom-right-radius: 8px; }
+
+/* ---------- blok kelas ---------- */
+.kelas-block { margin-top: 8mm; }
+.kelas-block.page-break { break-before: page; page-break-before: always; margin-top: 0; }
+
+.kelas-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5mm;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: linear-gradient(110deg, var(--navy), var(--biru));
+    color: #fff;
+    break-after: avoid;
+}
+
+.kelas-heading h2, .kelas-heading h3 { margin: 0; color: #fff; font-size: 14pt; font-weight: 800; letter-spacing: .3px; }
+.kelas-heading-label { font-size: 8pt; letter-spacing: 1.4px; text-transform: uppercase; opacity: .75; }
+.kelas-heading > span, .kelas-heading-badge {
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .18);
+    font-size: 9pt;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ---------- blok siswa ---------- */
+.siswa-block {
+    margin-bottom: 5mm;
+    padding: 12px 14px 8px;
+    border: 1px solid var(--garis);
+    border-radius: 14px;
+    background: #fff;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.siswa-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.siswa-name { color: var(--navy); font-size: 11pt; font-weight: 800; }
+.siswa-nis { color: var(--redup); font-size: 8.5pt; }
+
+.siswa-total {
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: #FFF1DD;
+    color: #9A5B13;
+    font-size: 9pt;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.subtable-title {
+    margin: 10px 0 5px;
+    color: var(--biru);
+    font-size: 8.5pt;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.no-followup {
+    margin: 0 0 6px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #F4F7FB;
+    color: var(--redup);
+    font-size: 9pt;
+    font-style: italic;
+}
+
+.empty-message {
+    padding: 16px;
+    border: 1.5px dashed var(--garis);
+    border-radius: 12px;
+    background: #F8FAFE;
+    color: var(--redup);
+    text-align: center;
+}
+
+/* ---------- laporan wali kelas ---------- */
+.report-header {
+    margin: -16mm -15mm 7mm;
+    padding: 14mm 15mm 9mm;
+    background: linear-gradient(120deg, var(--navy), var(--biru) 70%, #4F9BC9);
+    color: #fff;
+    text-align: center;
+}
+
+.report-brand {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 3px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .18);
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+}
+
+.report-header h1 { margin: 0 0 3px; font-size: 20pt; font-weight: 800; letter-spacing: .6px; }
+.report-subtitle { font-size: 10.5pt; opacity: .9; }
+.report-period { display: inline-block; margin-top: 10px; padding: 5px 16px; border-radius: 8px; background: rgba(255, 255, 255, .16); font-size: 9pt; font-weight: 600; }
+
+.report .section-title { margin-top: 6mm; }
+
+.signature-area { display: flex; justify-content: flex-end; margin-top: 12mm; break-inside: avoid; }
+.signature-box { width: 62mm; text-align: center; }
+.signature-role { color: var(--teks); font-size: 10pt; }
+.signature-name { margin-top: 20mm; padding-top: 3px; border-top: 1px solid var(--teks); font-weight: 800; color: var(--navy); }
+
+/* ---------- footer ---------- */
+.report-footer {
+    margin-top: 10mm;
+    padding-top: 6mm;
+    border-top: 2px solid var(--garis);
+    color: var(--redup);
+    font-size: 8.5pt;
+    text-align: center;
+    line-height: 1.6;
+}
+
+.report-footer strong { color: var(--navy); font-size: 9.5pt; }
+
+/* ---------- cetak ---------- */
+@page { size: A4 portrait; margin: 10mm; }
+
+@media print {
+    body { background: #fff; font-size: 10.5pt; }
+    .toolbar { display: none !important; }
+
+    .document, .report {
+        width: auto;
+        max-width: none;
+        margin: 0;
+        padding: 4mm 2mm 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .report-header { margin: -4mm -2mm 6mm; padding: 10mm 8mm 7mm; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    .kop-garis, .section-title { break-after: avoid; }
+}
+
+@media screen and (max-width: 820px) {
+    .document, .report { padding: 12mm 7mm 10mm; }
+    .report-header { margin: -12mm -7mm 6mm; }
+    .stat-grid, .summary-grid { grid-template-columns: repeat(2, 1fr); }
+    .report-info { grid-template-columns: 1fr; }
+}

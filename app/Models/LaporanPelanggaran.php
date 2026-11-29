@@ -15,11 +15,14 @@ class LaporanPelanggaran extends Model
     public const DITOLAK   = 'ditolak';
     public const DIBATALKAN = 'dibatalkan';
 
+    // Sejak revisi: laporan yang masuk langsung tercatat (DISETUJUI = "Tercatat").
+    // MENUNGGU dan DITOLAK dipertahankan hanya agar data lama tetap tampil.
+    // DIBATALKAN dipakai Kesiswaan untuk mengoreksi laporan yang keliru.
     public const LABEL = [
         self::MENUNGGU   => 'Menunggu Pemeriksaan',
-        self::DISETUJUI  => 'Disetujui',
+        self::DISETUJUI  => 'Tercatat',
         self::DITOLAK    => 'Ditolak',
-        self::DIBATALKAN => 'Dibatalkan',
+        self::DIBATALKAN => 'Dikoreksi',
     ];
 
     protected $fillable = [
@@ -42,11 +45,6 @@ class LaporanPelanggaran extends Model
         return self::LABEL[$this->status] ?? $this->status;
     }
 
-    public function bisaDibatalkan(): bool
-    {
-        return $this->status === self::MENUNGGU;
-    }
-
     public function pelapor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -54,12 +52,12 @@ class LaporanPelanggaran extends Model
 
     public function siswa(): BelongsTo
     {
-        return $this->belongsTo(Siswa::class, 'siswa_id');
+        return $this->belongsTo(Siswa::class, 'siswa_id')->withTrashed();
     }
 
     public function jenis(): BelongsTo
     {
-        return $this->belongsTo(JenisPelanggaran::class, 'jenis_pelanggaran_id');
+        return $this->belongsTo(JenisPelanggaran::class, 'jenis_pelanggaran_id')->withTrashed();
     }
 
     public function bukti(): HasMany

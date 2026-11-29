@@ -35,7 +35,7 @@
     <div class="panel">
         @if ($users->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9679;</div>
+                <div class="empty-state-icon"><x-ikon name="shield" :size="30" /></div>
                 <h3>Tidak Ada Akun</h3>
                 <p>Tidak ada akun yang cocok dengan filter.</p>
             </div>

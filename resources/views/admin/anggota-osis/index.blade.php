@@ -35,7 +35,7 @@
     <div class="panel">
         @if ($data->isEmpty())
             <div class="empty-state">
-                <div class="empty-state-icon">&#9679;</div>
+                <div class="empty-state-icon"><x-ikon name="users" :size="30" /></div>
                 <h3>Tidak Ada Anggota OSIS</h3>
                 <p>Belum ada anggota yang cocok dengan filter.</p>
             </div>
